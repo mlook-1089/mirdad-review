@@ -24,10 +24,13 @@
     return document.fonts.load(`40px "${fam}"`).catch(() => {});
   }
 
+  // Mushaf page data lives in mlook-1089/sard-rasd on GitHub; jsdelivr serves it with long-term CDN
+  // caching, and mirdad's service worker then caches it locally for offline use.
+  const PAGE_URL = p => `https://cdn.jsdelivr.net/gh/mlook-1089/sard-rasd@main/public/data/mushaf/page-${p}.json`;
   const pageCache = new Map();
   async function fetchPage(p) {
     if (pageCache.has(p)) return pageCache.get(p);
-    const r = await fetch(`data/mushaf/page-${p}.json`);
+    const r = await fetch(PAGE_URL(p));
     if (!r.ok) throw new Error(`page ${p} not found`);
     const d = await r.json();
     pageCache.set(p, d);

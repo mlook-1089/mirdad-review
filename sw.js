@@ -2,22 +2,23 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v8';
-const RUNTIME = 'mirdad-rt-v8';
+const APP = 'mirdad-app-v9';
+const RUNTIME = 'mirdad-rt-v9';
+const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
   './index.html',
-  './style.css?v=8',
-  './app.js?v=8',
-  './asr-worker.js?v=8',
+  './style.css?v=9',
+  './app.js?v=9',
+  './asr-worker.js?v=9',
   './quran-data.js',
   './quran-engine.js?v=3',
-  './quran-helpers.js?v=8',
-  './quran-match.js?v=8',
-  './live-audio.js?v=8',
-  './capture-worklet.js?v=8',
-  './mushaf-index.js?v=8',
-  './mushaf-view.js?v=8',
+  './quran-helpers.js?v=9',
+  './quran-match.js?v=9',
+  './live-audio.js?v=9',
+  './capture-worklet.js?v=9',
+  './mushaf-index.js?v=9',
+  './mushaf-view.js?v=9',
   './manifest.json'
 ];
 
@@ -32,7 +33,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== APP && k !== RUNTIME && !k.startsWith('mirdad-quran-asr-')).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== APP && k !== RUNTIME && k !== MUSHAF && !k.startsWith('mirdad-quran-asr-')).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -42,7 +43,14 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (url.hostname === 'huggingface.co' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'static-cdn.tarteel.ai') {
+  // Mushaf pages (JSON from sard-rasd via jsdelivr-gh) and QCF fonts (tarteel): cache-first for offline tasmee'.
+  const isMushafPage = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/sard-rasd') && url.pathname.includes('/public/data/mushaf/');
+  const isMushafFont = url.hostname === 'static-cdn.tarteel.ai';
+  if (isMushafPage || isMushafFont) {
+    e.respondWith(cacheFirstRemote(req, MUSHAF));
+    return;
+  }
+  if (url.hostname === 'huggingface.co' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(swr(req, RUNTIME));
     return;
   }
@@ -73,4 +81,23 @@ async function swr(req, name) {
   const hit = await cache.match(req);
   const fetchPromise = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
   return hit || (await fetchPromise) || new Response('offline', { status: 503 });
+}
+
+// Cache-first for the mushaf's JSON pages and QCF fonts — once downloaded they are
+// kept so the student can continue even without internet.
+async function cacheFirstRemote(req, name) {
+  const cache = await caches.open(name);
+  const hit = await cache.match(req);
+  if (hit) {
+    // Opportunistic refresh in the background
+    fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); }).catch(() => {});
+    return hit;
+  }
+  try {
+    const res = await fetch(req);
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  } catch (e) {
+    return new Response('offline', { status: 503 });
+  }
 }
