@@ -1,0 +1,4 @@
+.vercel/
+mirdad-deploy.zip
+node_modules/
+*.log
