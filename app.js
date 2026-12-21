@@ -798,15 +798,9 @@ async function finalize(liveData, plan, studentId, duration) {
     queueResult(r);
     await refresh();
     showCurrent(r);
-    // Reveal the mushaf after recitation so student sees verse-level feedback
-    if (r.result?.verses) {
-      const highlighted = {};
-      r.result.verses.forEach(v => { highlighted[v.s + ':' + v.a] = v.verified ? 'matched' : (v.partial ? 'partial' : 'missing'); });
-      $('versesBox').innerHTML = mushafHtml(plan, highlighted);
-    } else {
-      $('versesBox').innerHTML = mushafHtml(plan);
-    }
-    setVersesVisible(true);
+    // Never auto-reveal the mushaf — keep it hidden so the student recites from memory next time too.
+    setVersesVisible(false);
+    $('toggleVerses').disabled = false;
     const msg = r.status === 'complete' ? 'اكتمل الورد وحُفظ آليًا 🎉' :
       r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
       r.status === 'wrong' ? 'المقدار لا يطابق الورد المطلوب.' :
@@ -871,6 +865,7 @@ $('recordBtn').onclick = async () => {
 
   $('currentResult').hidden = true;
   setVersesVisible(false);
+  $('toggleVerses').disabled = true;
   setRecState('تهيئة الميكروفون…', 'info');
   $('recordBtn').disabled = true;
   const target = { plan: current().plan, student: currentStudentId };
@@ -882,7 +877,7 @@ $('recordBtn').onclick = async () => {
     recorder = new MediaRecorder(stream, supported ? { mimeType: supported } : undefined);
     chunks = []; let failed = false;
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    recorder.onerror = () => { failed = true; recording = false; cancelLive(); resetWorker('حدث خطأ في التسجيل.'); stopVisual(); setMicIdle(); toast('حدث خطأ في التسجيل.', 'bad'); $('recordBtn').disabled = false; };
+    recorder.onerror = () => { failed = true; recording = false; cancelLive(); resetWorker('حدث خطأ في التسجيل.'); stopVisual(); setMicIdle(); toast('حدث خطأ في التسجيل.', 'bad'); $('recordBtn').disabled = false; $('toggleVerses').disabled = false; };
 
     recorder.onstop = async () => {
       if (failed) return;
@@ -897,7 +892,7 @@ $('recordBtn').onclick = async () => {
       liveState = null;
       $('livePanel').hidden = true;
       hideInit();
-      if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; return; }
+      if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; $('toggleVerses').disabled = false; return; }
       $('recordBtn').disabled = false;
       await finalize(liveData, target.plan, target.student, duration);
     };
@@ -928,7 +923,7 @@ $('recordBtn').onclick = async () => {
     }
   } catch (e) {
     cancelLive(); resetWorker('تعذر بدء التسجيل.'); stopVisual(); recording = false;
-    setMicIdle(); $('recordBtn').disabled = false;
+    setMicIdle(); $('recordBtn').disabled = false; $('toggleVerses').disabled = false;
     toast('تعذر بدء التسميع. امنح إذن الميكروفون.', 'bad');
   }
 };
