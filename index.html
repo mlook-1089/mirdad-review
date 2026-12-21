@@ -7,7 +7,7 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -63,19 +63,33 @@
         </div>
       </div>
 
-      <!-- المصحف التفاعلي — بنفس نظام الصفحة كاملة في سَرد ورَصد -->
+      <!-- المصحف التفاعلي — بنفس عرض صفحة التسميع في سَرد ورَصد -->
       <div class="mushaf-card mus-full" id="mushafCard">
-        <div class="mus-live-stats" id="musLiveStats" hidden>
-          <span class="pill" id="musLiveVerified">٠/٠ آية</span>
-          <span class="pill ok" id="musLivePct">٠%</span>
-          <span class="pill" id="musLiveMsg">يسمّع الآن…</span>
+        <!-- شريط علوي: رقم الصفحة · الحزب/الصفحة · اسم السورة -->
+        <div class="mus-top" id="musTop">
+          <span id="musTopPage">—</span>
+          <b id="musTopMid">—</b>
+          <span id="musTopSura">—</span>
         </div>
         <div id="mushafStage" class="mushaf-stage"></div>
-        <div class="mus-pager">
-          <button id="musPrev" aria-label="السابقة">السابقة ›</button>
-          <div class="mus-pagenum" id="musPageNum">—</div>
-          <button id="musNext" aria-label="التالية">‹ التالية</button>
+        <!-- شريط سفلي: حفظ · عدّادات · درجة · مؤقّت · إغلاق -->
+        <div class="mus-dock" id="musDock">
+          <button class="mus-save" id="musSave" type="button">حفظ الحزب</button>
+          <div class="mus-counts">
+            <span class="mus-count alert"><b id="musCountAlert">٠</b>&nbsp;ت</span>
+            <span class="mus-count error"><b id="musCountError">٠</b>&nbsp;خ</span>
+            <span class="mus-grade" id="musGrade">د&nbsp;١٠٠</span>
+          </div>
+          <div class="mus-timer" id="musTimer" aria-label="مؤقّت التسميع">
+            <span class="mus-rec-dot" id="musRecDot" aria-hidden="true"></span>
+            <time id="musTime">٠٠:٠٠</time>
+          </div>
+          <button class="mus-close" id="musClose" type="button" aria-label="إغلاق المصحف">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
+        <!-- مخفي: أزرار التنقل تبقى للتوافق مع كود التنقل -->
+        <button id="musPrev" hidden></button><button id="musNext" hidden></button>
       </div>
 
       <!-- التسميع -->
@@ -253,11 +267,11 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=10"></script>
-<script src="quran-match.js?v=10"></script>
-<script src="live-audio.js?v=10"></script>
-<script src="mushaf-index.js?v=10"></script>
-<script src="mushaf-view.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="quran-helpers.js?v=11"></script>
+<script src="quran-match.js?v=11"></script>
+<script src="live-audio.js?v=11"></script>
+<script src="mushaf-index.js?v=11"></script>
+<script src="mushaf-view.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

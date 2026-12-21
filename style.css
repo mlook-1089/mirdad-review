@@ -241,14 +241,6 @@ html.dark .mushaf-card{ --mus-paper:#10201B; --mus-ink:#E8E2CE; --mus-gold:#C9A4
   -webkit-tap-highlight-color:transparent;
 }
 .ms-seg:hover{ background:rgba(166,131,43,.08); }
-/* إخفاء آيات لم يسمّعها الطالب بعد: يبقى شكل السطر لكن اللفظ غير مقروء */
-.mushaf-card.mus-hide-unread .ms-seg{ filter:blur(9px); opacity:.7; color:color-mix(in srgb, var(--mus-ink) 65%, var(--mus-paper)); }
-/* نكشف الآية الجارية بشكل خفيف ليعرف الطالب موضعه بلا أن يسبق بصره لسانه */
-.mushaf-card.mus-hide-unread .ms-seg.h-current{ filter:blur(3.5px); opacity:.95; }
-/* الآيات التي قراها الطالب (أو تمّت جزئيًا أو فاتته) تظهر كاملة */
-.mushaf-card.mus-hide-unread .ms-seg.h-matched,
-.mushaf-card.mus-hide-unread .ms-seg.h-partial,
-.mushaf-card.mus-hide-unread .ms-seg.h-missing{ filter:none; opacity:1; color:inherit; }
 /* حالات تمييز الآيات أثناء/بعد التسميع */
 .ms-seg.h-matched{ background:rgba(16,122,78,.15); color:#107A4E; box-shadow:inset 0 -2px 0 #107A4E; }
 .ms-seg.h-partial{ background:rgba(199,122,10,.15); color:#9A5B07; box-shadow:inset 0 -2px 0 #C77A0A; }
@@ -259,31 +251,69 @@ html.dark .ms-seg.h-partial{ background:rgba(230,155,40,.22); color:#F5D59C; box
 html.dark .ms-seg.h-current{ background:rgba(201,164,76,.30); color:#F5E0AC; box-shadow:0 0 0 2px #C9A44C; animation:ayahPulse 1.6s ease-in-out infinite; }
 html.dark .ms-seg.h-missing{ background:rgba(214,52,40,.22); color:#F5B5B0; box-shadow:inset 0 -2px 0 #D64841; }
 
-.mus-pager{
+/* === شريط علوي (مثل صفحة التسميع في سَرد ورَصد): رقم الصفحة | الحزب·الصفحة | اسم السورة === */
+.mus-top{
   display:flex; align-items:center; justify-content:space-between;
-  padding:10px 14px; border-top:1px solid var(--mus-line);
-  background:color-mix(in srgb, var(--mus-paper) 60%, transparent);
+  padding:10px 14px 4px; color:var(--mus-gold);
+  font-family:'IBM Plex Sans Arabic',sans-serif; font-size:13px;
 }
-.mus-pager button{
-  padding:8px 16px; border-radius:10px; border:1px solid var(--mus-gold);
-  background:transparent; color:var(--mus-ink); font-family:'IBM Plex Sans Arabic',sans-serif;
-  font-weight:700; font-size:13px; cursor:pointer;
+.mus-top span{ flex:1; }
+.mus-top span:last-child{ text-align:left; } /* اسم السورة في الطرف الأيسر البصري (RTL يقلبه) */
+.mus-top b{ font-weight:700; white-space:nowrap; text-align:center; flex:1; }
+
+/* === شريط سفلي: حفظ | عدّادات | درجة | مؤقّت | إغلاق === */
+.mus-dock{
+  display:flex; align-items:center; gap:10px;
+  padding:10px 12px env(safe-area-inset-bottom,10px);
+  background:color-mix(in srgb, var(--mus-paper) 70%, transparent);
+  border-top:1px solid var(--mus-line);
 }
-.mus-pager button:disabled{ opacity:.35; cursor:not-allowed; }
-.mus-pager .mus-pagenum{ font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:800; font-size:14px; color:var(--mus-gold); }
+.mus-save{
+  padding:9px 14px; border:0; border-radius:12px;
+  background:#5B6B3D; color:#F5EFD6;
+  font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:800; font-size:13px;
+  cursor:pointer; letter-spacing:.02em;
+}
+.mus-save.ask{ background:#1F7A4D; }
+.mus-save:disabled{ opacity:.45; cursor:not-allowed; }
+.mus-counts{ display:flex; align-items:center; gap:10px; margin-inline-start:6px; flex:1; }
+.mus-count{ font-family:'IBM Plex Sans Arabic',sans-serif; font-size:11.5px; font-weight:700; color:var(--mus-ink); opacity:.78; }
+.mus-count b{ font-weight:800; }
+.mus-count.error{ color:#C0342A; opacity:.85; }
+.mus-count.alert{ color:#B86A0B; opacity:.85; }
+.mus-grade{
+  background:#1F7A4D; color:#fff;
+  padding:4px 10px; border-radius:8px;
+  font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:800; font-size:12px;
+  letter-spacing:.02em;
+}
+.mus-timer{
+  display:flex; align-items:center; gap:7px;
+  color:var(--mus-ink);
+  font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:800; font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.mus-rec-dot{
+  display:inline-block; width:10px; height:10px; border-radius:50%;
+  background:#D64841; box-shadow:0 0 0 2px rgba(214,72,65,.22);
+}
+.mus-timer.running .mus-rec-dot{ animation:pulseDot 1.1s ease-in-out infinite; }
+@keyframes pulseDot{ 0%,100%{ opacity:1; transform:scale(1);} 50%{ opacity:.55; transform:scale(.85);} }
+.mus-close{
+  width:34px; height:34px; border:0; border-radius:10px; background:transparent;
+  color:var(--mus-gold); display:grid; place-items:center; cursor:pointer;
+}
+.mus-close svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+.mus-close:active{ background:color-mix(in srgb, var(--mus-gold) 14%, transparent); }
+
+/* الدارك موود */
+html.dark .mus-count{ color:var(--mus-band-ink); }
+html.dark .mus-save{ background:#4A5A33; color:#F5EFD6; }
+html.dark .mus-timer{ color:var(--mus-band-ink); }
+
 .mus-loading{ padding:40px; text-align:center; }
 .u-spin{ width:32px; height:32px; margin:0 auto; border-radius:50%; border:3px solid var(--line); border-top-color:var(--brand); animation:spin 1s linear infinite; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
-
-.mus-live-stats{
-  display:flex; gap:8px; align-items:center; padding:8px 14px;
-  background:color-mix(in srgb, var(--mus-band) 85%, transparent);
-  color:var(--mus-band-ink); font-family:'IBM Plex Sans Arabic',sans-serif;
-  font-size:12.5px; font-weight:700; border-bottom:1px solid var(--mus-gold);
-}
-.mus-live-stats .pill{ padding:3px 10px; border-radius:99px; background:rgba(255,255,255,.12); }
-.mus-live-stats .pill.ok{ background:rgba(16,122,78,.35); }
-.mus-live-stats .pill.warn{ background:rgba(199,122,10,.35); }
 
 /* ============ المسجّل ============ */
 .rec-box{ display:flex; flex-direction:column; align-items:center; padding:22px 14px 14px; background:var(--card2); border-radius:16px; border:1px dashed var(--line2); }
