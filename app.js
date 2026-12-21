@@ -557,12 +557,12 @@ document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => setView(b.d
 
 $('switchStudent').onclick = openSwitchStudent;
 $('addStudentBtn').onclick = openAddStudent;
-$('toggleVerses').onclick = () => {
+function setVersesVisible(show) {
   const box = $('versesBox');
-  const hidden = box.style.display === 'none';
-  box.style.display = hidden ? '' : 'none';
-  $('toggleVerses').textContent = hidden ? 'إخفاء' : 'إظهار';
-};
+  box.style.display = show ? '' : 'none';
+  $('toggleVerses').textContent = show ? 'إخفاء النص' : 'عرض النص للتذكّر';
+}
+$('toggleVerses').onclick = () => setVersesVisible($('versesBox').style.display === 'none');
 
 $('filterStudent').onchange = render;
 $('filterStatus').onchange = render;
@@ -798,6 +798,15 @@ async function finalize(liveData, plan, studentId, duration) {
     queueResult(r);
     await refresh();
     showCurrent(r);
+    // Reveal the mushaf after recitation so student sees verse-level feedback
+    if (r.result?.verses) {
+      const highlighted = {};
+      r.result.verses.forEach(v => { highlighted[v.s + ':' + v.a] = v.verified ? 'matched' : (v.partial ? 'partial' : 'missing'); });
+      $('versesBox').innerHTML = mushafHtml(plan, highlighted);
+    } else {
+      $('versesBox').innerHTML = mushafHtml(plan);
+    }
+    setVersesVisible(true);
     const msg = r.status === 'complete' ? 'اكتمل الورد وحُفظ آليًا 🎉' :
       r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
       r.status === 'wrong' ? 'المقدار لا يطابق الورد المطلوب.' :
@@ -861,6 +870,7 @@ $('recordBtn').onclick = async () => {
   }
 
   $('currentResult').hidden = true;
+  setVersesVisible(false);
   setRecState('تهيئة الميكروفون…', 'info');
   $('recordBtn').disabled = true;
   const target = { plan: current().plan, student: currentStudentId };

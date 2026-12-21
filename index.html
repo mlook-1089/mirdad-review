@@ -7,7 +7,7 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -63,13 +63,16 @@
         </div>
       </div>
 
-      <!-- عرض الآيات المطلوبة -->
+      <!-- نص المقدار (للمراجعة قبل التسميع فقط) -->
       <div class="u-card" id="versesCard">
         <div class="u-card-h">
-          <h3>الآيات المطلوبة</h3>
-          <button class="u-link" id="toggleVerses">إخفاء</button>
+          <h3>نص المقدار</h3>
+          <button class="u-link" id="toggleVerses">عرض النص للتذكّر</button>
         </div>
-        <div id="versesBox" class="mushaf"></div>
+        <div class="u-note warn" id="versesWarn" style="margin-bottom:10px;">
+          التسميع يكون <b>غيبًا</b> — اطّلع على النص للتذكّر فقط قبل البدء، ثم أخفه أو ابدأ التسميع مباشرة (يُخفى تلقائيًا).
+        </div>
+        <div id="versesBox" class="mushaf" style="display:none;"></div>
       </div>
 
       <!-- التسميع -->
@@ -247,9 +250,9 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=5"></script>
-<script src="quran-match.js?v=5"></script>
-<script src="live-audio.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="quran-helpers.js?v=6"></script>
+<script src="quran-match.js?v=6"></script>
+<script src="live-audio.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
