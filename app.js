@@ -744,7 +744,7 @@ function hizbOfPage(p) { return Math.min(60, Math.ceil(p / 10.0667)); }
 
 function setMushafTop(page, mid, sura) {
   const el = $('musTopPage'); if (el) el.textContent = page;
-  const bl = $('musTopMid');  if (bl) bl.textContent = mid;
+  const bl = $('musTopMid');  if (bl) bl.innerHTML = mid; // mid may contain <span dir="ltr"> wrappers
   const su = $('musTopSura'); if (su) su.textContent = sura;
 }
 
@@ -760,9 +760,11 @@ async function renderMushafPage() {
   let suraName = '';
   const firstSeg = stage.querySelector('.ms-seg');
   if (firstSeg) suraName = SURAH_AR[(+firstSeg.dataset.s || 1) - 1] || '';
+  // dir="ltr" على الأرقام يمنع القلب ثنائي الاتجاه (bidi) الذي يدمج أرقامًا متجاورة
+  const topMid = `الحزب <span dir="ltr">${toAr(hizbOfPage(p))}</span> · <span dir="ltr">${toAr(mushafState.pageIndex + 1)}/${toAr(mushafState.pages.length)}</span>`;
   setMushafTop(
     toAr(p),
-    `الحزب ${toAr(hizbOfPage(p))} · ${toAr(mushafState.pageIndex + 1)}/${toAr(mushafState.pages.length)}`,
+    topMid,
     suraName ? 'سورة ' + suraName : ''
   );
   $('musPrev').disabled = mushafState.pageIndex === 0;

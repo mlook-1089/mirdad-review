@@ -1,5 +1,5 @@
 'use strict';
-importScripts('quran-engine.js?v=3','live-audio.js?v=11');
+importScripts('quran-engine.js?v=3','live-audio.js?v=12');
 const VERSION='1.22.0';
 const CDN='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+VERSION+'/dist/';
 const MODEL='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/';
