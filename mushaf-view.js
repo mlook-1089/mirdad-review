@@ -76,16 +76,19 @@
     return `<div class="mus-text" style="font-family:'${fam}','Amiri Quran',serif" data-page="${page.pageNumber}">${out}</div>`;
   }
 
-  // Auto-size: pick a font-size so the widest line fits the container width.
+  // Auto-size: sard-rasd recitation screen fits 15 lines into the page height AND the widest line
+  // into the page width — this picks the font-size and line-height that satisfy both.
   function fitLines(textEl) {
     const container = textEl.parentElement;
     if (!container) return;
-    const cs = getComputedStyle(container);
-    const containerW = container.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const cs = getComputedStyle(textEl);
+    const containerW = textEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     if (containerW < 60) return;
     const lines = textEl.querySelectorAll('.msline');
     if (!lines.length) return;
-    const BASE = 60;
+    const full = textEl.closest('.mus-full') != null;
+    const BASE = 80;
+    const prevFs = textEl.style.fontSize;
     textEl.classList.add('measuring');
     textEl.style.fontSize = BASE + 'px';
     void textEl.offsetWidth;
@@ -96,10 +99,19 @@
       if (w > maxW) maxW = w;
     }
     textEl.classList.remove('measuring');
+    textEl.style.fontSize = prevFs;
     if (maxW <= 0) return;
-    let fs = Math.max(14, Math.min(60, BASE * (containerW / maxW) * 0.98));
+    let fs = Math.max(12, BASE * (containerW / maxW) * 0.995);
+    let lh = null;
+    if (full) {
+      const availH = textEl.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+      const kids = textEl.children.length;
+      lh = Math.max(20, availH / Math.max(15, kids));
+      fs = Math.max(12, Math.min(fs, lh / 1.7));
+    }
     fs = Math.floor(fs * 10) / 10;
     textEl.style.fontSize = fs + 'px';
+    if (lh != null) textEl.style.lineHeight = lh + 'px';
   }
 
   async function renderPage(container, pageNum, opts = {}) {

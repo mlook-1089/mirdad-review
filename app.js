@@ -669,6 +669,8 @@ const mushafState = { planKey: null, pages: [], pageIndex: 0, highlights: {}, fi
 function planKey(plan) { return plan.start.s + ':' + plan.start.a + '→' + plan.end.s + ':' + plan.end.a; }
 
 async function loadMushafForPlan(plan) {
+  // كل مرة تُفتح فيها خطة اليوم: الآيات مخفية افتراضيًا، لا ينكشف إلا ما يسمّعه الطالب.
+  $('mushafCard')?.classList.add('mus-hide-unread');
   const key = planKey(plan);
   if (mushafState.planKey === key && mushafState.pages.length) {
     // Same plan — re-render current page without reload
@@ -884,6 +886,8 @@ async function finalize(liveData, plan, studentId, duration) {
       mushafState.highlights = final;
       MushafView.applyHighlights($('mushafStage'), final);
     }
+    // بعد انتهاء التسميع: نكشف كل الآيات ليرى الطالب نتيجته.
+    $('mushafCard')?.classList.remove('mus-hide-unread');
     $('musLiveStats').hidden = true;
     const msg = r.status === 'complete' ? 'اكتمل الورد وحُفظ آليًا 🎉' :
       r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
@@ -948,9 +952,11 @@ $('recordBtn').onclick = async () => {
   }
 
   $('currentResult').hidden = true;
-  // Fresh mushaf for this attempt — clear highlights and show live stats bar
+  // Fresh mushaf for this attempt — clear highlights and start with every verse hidden.
+  // كل آية تنكشف لحظة يسمّعها الطالب؛ قبلها تبقى ضبابية.
   mushafState.highlights = {};
   MushafView.applyHighlights($('mushafStage'), {});
+  $('mushafCard')?.classList.add('mus-hide-unread');
   $('musLiveStats').hidden = false;
   $('musLiveVerified').textContent = '٠/' + toAr(QuranHelpers.materializePlan(current().plan).verses.length) + ' آية';
   $('musLivePct').textContent = '٠%';

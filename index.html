@@ -7,7 +7,7 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -63,14 +63,14 @@
         </div>
       </div>
 
-      <!-- المصحف التفاعلي -->
-      <div class="mushaf-card" id="mushafCard">
+      <!-- المصحف التفاعلي — بنفس نظام الصفحة كاملة في سَرد ورَصد -->
+      <div class="mushaf-card mus-full" id="mushafCard">
         <div class="mus-live-stats" id="musLiveStats" hidden>
           <span class="pill" id="musLiveVerified">٠/٠ آية</span>
           <span class="pill ok" id="musLivePct">٠%</span>
           <span class="pill" id="musLiveMsg">يسمّع الآن…</span>
         </div>
-        <div id="mushafStage"></div>
+        <div id="mushafStage" class="mushaf-stage"></div>
         <div class="mus-pager">
           <button id="musPrev" aria-label="السابقة">السابقة ›</button>
           <div class="mus-pagenum" id="musPageNum">—</div>
@@ -253,11 +253,11 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=9"></script>
-<script src="quran-match.js?v=9"></script>
-<script src="live-audio.js?v=9"></script>
-<script src="mushaf-index.js?v=9"></script>
-<script src="mushaf-view.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="quran-helpers.js?v=10"></script>
+<script src="quran-match.js?v=10"></script>
+<script src="live-audio.js?v=10"></script>
+<script src="mushaf-index.js?v=10"></script>
+<script src="mushaf-view.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
