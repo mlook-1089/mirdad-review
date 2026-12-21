@@ -7,7 +7,7 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -63,16 +63,19 @@
         </div>
       </div>
 
-      <!-- نص المقدار (للمراجعة قبل التسميع فقط) -->
-      <div class="u-card" id="versesCard">
-        <div class="u-card-h">
-          <h3>نص المقدار</h3>
-          <button class="u-link" id="toggleVerses">عرض النص للتذكّر</button>
+      <!-- المصحف التفاعلي -->
+      <div class="mushaf-card" id="mushafCard">
+        <div class="mus-live-stats" id="musLiveStats" hidden>
+          <span class="pill" id="musLiveVerified">٠/٠ آية</span>
+          <span class="pill ok" id="musLivePct">٠%</span>
+          <span class="pill" id="musLiveMsg">يسمّع الآن…</span>
         </div>
-        <div class="u-note warn" id="versesWarn" style="margin-bottom:10px;">
-          التسميع يكون <b>غيبًا</b> — اطّلع على النص للتذكّر فقط قبل البدء، ثم أخفه أو ابدأ التسميع مباشرة (يُخفى تلقائيًا).
+        <div id="mushafStage"></div>
+        <div class="mus-pager">
+          <button id="musPrev" aria-label="السابقة">السابقة ›</button>
+          <div class="mus-pagenum" id="musPageNum">—</div>
+          <button id="musNext" aria-label="التالية">‹ التالية</button>
         </div>
-        <div id="versesBox" class="mushaf" style="display:none;"></div>
       </div>
 
       <!-- التسميع -->
@@ -250,9 +253,11 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=7"></script>
-<script src="quran-match.js?v=7"></script>
-<script src="live-audio.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="quran-helpers.js?v=8"></script>
+<script src="quran-match.js?v=8"></script>
+<script src="live-audio.js?v=8"></script>
+<script src="mushaf-index.js?v=8"></script>
+<script src="mushaf-view.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

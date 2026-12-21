@@ -2,20 +2,22 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v7';
-const RUNTIME = 'mirdad-rt-v7';
+const APP = 'mirdad-app-v8';
+const RUNTIME = 'mirdad-rt-v8';
 const APP_FILES = [
   './',
   './index.html',
-  './style.css?v=7',
-  './app.js?v=7',
-  './asr-worker.js?v=7',
+  './style.css?v=8',
+  './app.js?v=8',
+  './asr-worker.js?v=8',
   './quran-data.js',
   './quran-engine.js?v=3',
-  './quran-helpers.js?v=7',
-  './quran-match.js?v=7',
-  './live-audio.js?v=7',
-  './capture-worklet.js?v=7',
+  './quran-helpers.js?v=8',
+  './quran-match.js?v=8',
+  './live-audio.js?v=8',
+  './capture-worklet.js?v=8',
+  './mushaf-index.js?v=8',
+  './mushaf-view.js?v=8',
   './manifest.json'
 ];
 
@@ -40,7 +42,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (url.hostname === 'huggingface.co' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+  if (url.hostname === 'huggingface.co' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'static-cdn.tarteel.ai') {
     e.respondWith(swr(req, RUNTIME));
     return;
   }

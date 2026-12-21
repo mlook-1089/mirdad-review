@@ -297,8 +297,8 @@ function renderStudent(s) {
   $('planBar').style.width = (best?.result?.pct || 0) + '%';
   $('myCount').textContent = toAr(my.length) + ' تسميع';
 
-  // Mushaf box
-  $('versesBox').innerHTML = mushafHtml(s.plan);
+  // QCF Mushaf (Madinah pages)
+  loadMushafForPlan(s.plan);
 
   // Weekly grid + streak
   const w = weekGrid(s.id);
@@ -557,12 +557,11 @@ document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => setView(b.d
 
 $('switchStudent').onclick = openSwitchStudent;
 $('addStudentBtn').onclick = openAddStudent;
-function setVersesVisible(show) {
-  const box = $('versesBox');
-  box.style.display = show ? '' : 'none';
-  $('toggleVerses').textContent = show ? 'إخفاء النص' : 'عرض النص للتذكّر';
-}
-$('toggleVerses').onclick = () => setVersesVisible($('versesBox').style.display === 'none');
+// Old versesBox is removed from the student view; keep a no-op shim so legacy callers do not throw.
+function setVersesVisible() {}
+// Mushaf pager buttons
+if ($('musPrev')) $('musPrev').onclick = () => stepMushaf(-1);
+if ($('musNext')) $('musNext').onclick = () => stepMushaf(1);
 
 $('filterStudent').onchange = render;
 $('filterStatus').onchange = render;
@@ -640,6 +639,13 @@ function renderLive(st, msg = null) {
   $('liveBar').style.width = percent + '%';
   $('livePanel').className = 'live-card' + (percent >= 90 ? ' ok' : percent >= 40 ? ' warn' : percent > 0 ? ' bad' : '');
   if (msg) $('liveDetail').textContent = 'حُلّل ' + toAr(msg.chunks) + ' مقطع — يتحدث عند الوقفات.';
+  // Mushaf-attached live stats pill row
+  if (!$('musLiveStats').hidden) {
+    $('musLiveVerified').textContent = toAr(verified) + '/' + toAr(total) + ' آية';
+    $('musLivePct').textContent = toAr(percent) + '%';
+    $('musLivePct').className = 'pill ' + (percent >= 90 ? 'ok' : percent >= 40 ? 'warn' : '');
+    $('musLiveMsg').textContent = alignmentOk ? 'الآية الحالية مُضاءة في المصحف' : 'اقرأ بوضوح…';
+  }
 
   // Highlight verses in mushaf
   if (alignmentOk) {
@@ -657,7 +663,78 @@ function renderLive(st, msg = null) {
   }
 }
 
+/* ============ عارض المصحف QCF ============ */
+const mushafState = { planKey: null, pages: [], pageIndex: 0, highlights: {}, firstUnmatched: null };
+
+function planKey(plan) { return plan.start.s + ':' + plan.start.a + '→' + plan.end.s + ':' + plan.end.a; }
+
+async function loadMushafForPlan(plan) {
+  const key = planKey(plan);
+  if (mushafState.planKey === key && mushafState.pages.length) {
+    // Same plan — re-render current page without reload
+    renderMushafPage();
+    return;
+  }
+  mushafState.planKey = key;
+  mushafState.highlights = {};
+  mushafState.firstUnmatched = null;
+  const pages = MushafView.pagesForRange(plan.start.s, plan.start.a, plan.end.s, plan.end.a);
+  if (!pages.length) {
+    $('mushafStage').innerHTML = '<div class="u-empty"><div class="icon">⚠️</div><div>خطة غير صالحة.</div></div>';
+    $('musPageNum').textContent = '—';
+    return;
+  }
+  mushafState.pages = pages;
+  mushafState.pageIndex = 0;
+  await renderMushafPage();
+  // Preload adjacent fonts quietly
+  if (pages[1]) MushafView.ensurePageFont(pages[1]);
+}
+
+async function renderMushafPage() {
+  const p = mushafState.pages[mushafState.pageIndex];
+  if (!p) return;
+  const stage = $('mushafStage');
+  await MushafView.renderPage(stage, p, {
+    highlights: mushafState.highlights,
+    onAyahTap: a => { /* reserved for teacher error-mark mode */ }
+  });
+  $('musPageNum').textContent = `صفحة ${toAr(p)} · ${toAr(mushafState.pageIndex + 1)}/${toAr(mushafState.pages.length)}`;
+  $('musPrev').disabled = mushafState.pageIndex === 0;
+  $('musNext').disabled = mushafState.pageIndex >= mushafState.pages.length - 1;
+}
+
+function stepMushaf(delta) {
+  const ni = mushafState.pageIndex + delta;
+  if (ni < 0 || ni >= mushafState.pages.length) return;
+  mushafState.pageIndex = ni;
+  renderMushafPage();
+  const adj = mushafState.pages[ni + delta]; if (adj) MushafView.ensurePageFont(adj);
+}
+
 function updateMushafHighlight(hl) {
+  // Live alignment: `hl` is keyed by verse index within the plan's verses array.
+  const plan = QuranHelpers.materializePlan(current().plan);
+  const byCoord = {};
+  Object.keys(hl).forEach(i => {
+    const v = plan.verses[+i]; if (!v) return;
+    byCoord[v.s + ':' + v.a] = hl[i];
+  });
+  mushafState.highlights = byCoord;
+  // Auto-flip to the page that holds the current verse
+  const currentKey = Object.keys(byCoord).find(k => byCoord[k] === 'current');
+  if (currentKey && window.MUSHAF_INDEX) {
+    const targetPage = window.MUSHAF_INDEX[currentKey];
+    const idx = mushafState.pages.indexOf(targetPage);
+    if (idx >= 0 && idx !== mushafState.pageIndex) {
+      mushafState.pageIndex = idx;
+      renderMushafPage();
+      return;
+    }
+  }
+  const stage = $('mushafStage');
+  MushafView.applyHighlights(stage, byCoord);
+  // Old-style legacy box (test view) also updated:
   const box = $('versesBox');
   if (!box) return;
   Object.keys(hl).forEach(i => {
@@ -798,9 +875,16 @@ async function finalize(liveData, plan, studentId, duration) {
     queueResult(r);
     await refresh();
     showCurrent(r);
-    // Never auto-reveal the mushaf — keep it hidden so the student recites from memory next time too.
-    setVersesVisible(false);
-    $('toggleVerses').disabled = false;
+    // Freeze the mushaf highlighting on the final per-verse status
+    if (r.result?.verses) {
+      const final = {};
+      r.result.verses.forEach(v => {
+        final[v.s + ':' + v.a] = v.verified ? 'matched' : (v.partial ? 'partial' : 'missing');
+      });
+      mushafState.highlights = final;
+      MushafView.applyHighlights($('mushafStage'), final);
+    }
+    $('musLiveStats').hidden = true;
     const msg = r.status === 'complete' ? 'اكتمل الورد وحُفظ آليًا 🎉' :
       r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
       r.status === 'wrong' ? 'المقدار لا يطابق الورد المطلوب.' :
@@ -864,8 +948,13 @@ $('recordBtn').onclick = async () => {
   }
 
   $('currentResult').hidden = true;
-  setVersesVisible(false);
-  $('toggleVerses').disabled = true;
+  // Fresh mushaf for this attempt — clear highlights and show live stats bar
+  mushafState.highlights = {};
+  MushafView.applyHighlights($('mushafStage'), {});
+  $('musLiveStats').hidden = false;
+  $('musLiveVerified').textContent = '٠/' + toAr(QuranHelpers.materializePlan(current().plan).verses.length) + ' آية';
+  $('musLivePct').textContent = '٠%';
+  $('musLiveMsg').textContent = 'اقرأ الآن…';
   setRecState('تهيئة الميكروفون…', 'info');
   $('recordBtn').disabled = true;
   const target = { plan: current().plan, student: currentStudentId };
@@ -877,7 +966,7 @@ $('recordBtn').onclick = async () => {
     recorder = new MediaRecorder(stream, supported ? { mimeType: supported } : undefined);
     chunks = []; let failed = false;
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    recorder.onerror = () => { failed = true; recording = false; cancelLive(); resetWorker('حدث خطأ في التسجيل.'); stopVisual(); setMicIdle(); toast('حدث خطأ في التسجيل.', 'bad'); $('recordBtn').disabled = false; $('toggleVerses').disabled = false; };
+    recorder.onerror = () => { failed = true; recording = false; cancelLive(); resetWorker('حدث خطأ في التسجيل.'); stopVisual(); setMicIdle(); toast('حدث خطأ في التسجيل.', 'bad'); $('recordBtn').disabled = false; };
 
     recorder.onstop = async () => {
       if (failed) return;
@@ -892,7 +981,7 @@ $('recordBtn').onclick = async () => {
       liveState = null;
       $('livePanel').hidden = true;
       hideInit();
-      if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; $('toggleVerses').disabled = false; return; }
+      if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; return; }
       $('recordBtn').disabled = false;
       await finalize(liveData, target.plan, target.student, duration);
     };
@@ -923,7 +1012,7 @@ $('recordBtn').onclick = async () => {
     }
   } catch (e) {
     cancelLive(); resetWorker('تعذر بدء التسجيل.'); stopVisual(); recording = false;
-    setMicIdle(); $('recordBtn').disabled = false; $('toggleVerses').disabled = false;
+    setMicIdle(); $('recordBtn').disabled = false;
     toast('تعذر بدء التسميع. امنح إذن الميكروفون.', 'bad');
   }
 };
