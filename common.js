@@ -39,22 +39,31 @@ function toast(msg, type = 'info', ms = 3500) {
 }
 
 /* ============ Modal ============ */
-let modalOnClose = null;
+let modalOnClose = null, previousFocus;
 function openModal(title, html, onClose = null) {
+  if($('modalWrap').hidden)previousFocus=document.activeElement;
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = html;
   $('modalWrap').hidden = false;
+  $('modalBody').scrollTop=0;
+  $('modalClose').focus({preventScroll:true});
   modalOnClose = onClose;
   document.body.style.overflow = 'hidden';
 }
 function closeModal() {
   $('modalWrap').hidden = true;
+  previousFocus?.focus({preventScroll:true});
   document.body.style.overflow = '';
   if (modalOnClose) { try { modalOnClose(); } catch (e) {} modalOnClose = null; }
 }
 $('modalBg').onclick = closeModal;
 $('modalClose').onclick = closeModal;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modalWrap').hidden) closeModal(); });
+document.addEventListener('keydown', e => {
+  if(e.key==='Tab'&&!$('modalWrap').hidden){
+    const nodes=[...$('modalWrap').querySelectorAll('a[href],button,input,select,summary')].filter(el=>!el.disabled&&el.getClientRects().length);
+    if(document.activeElement===(e.shiftKey?nodes[0]:nodes.at(-1))){e.preventDefault();(e.shiftKey?nodes.at(-1):nodes[0])?.focus()}
+  }
+  if (e.key === 'Escape' && !$('modalWrap').hidden) closeModal(); });
 
 function resultStatus(r) { return r.result ? r.status : 'unverified'; }
 function pillFor(status) {
@@ -153,3 +162,19 @@ window.addEventListener('DOMContentLoaded',()=>enter());
 if('serviceWorker'in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 const pillClass={complete:'ok',incomplete:'warn',wrong:'bad',unverified:''};
+
+const paths={"moon":"M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z","logout":"M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4","add":"M12 5v14M5 12h14","upload":"M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5","download":"M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5","class":"M4 21V10Q4 6 12 2q8 4 8 8v11ZM9 21v-7q0-2 3-4 3 2 3 4v7","people":"M15 20v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4a4 4 0 0 1 0 7m1 2q5 1 5 7","check":"M4 12l5 5L20 6","book":"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14","copy":"M9 9h11v12H9zM15 6V3H4v12h2","arrow":"M19 12H4m6-6-6 6 6 6","clock":"M12 3a9 9 0 1 0 .01 0M12 7v5l4 2"};
+function glyph(k){return '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
+function metrics(items){
+ $('stats').innerHTML=items.map(([label,value,k])=>'<div>'+glyph(k)+'<span>'+label+'</span><strong>'+toAr(value)+'</strong></div>').join('');
+}
+function person(name){return '<div class="person"><i aria-hidden="true">'+esc(name.trim().slice(0,1))+'</i><b>'+esc(name)+'</b></div>'}
+function ask(message,initial){
+ return new Promise(resolve=>{
+   const input=initial!==undefined;
+   openModal(input?'تغيير الاسم':'تأكيد الإجراء','<form id="askForm"><label>'+esc(message)+(input?'<input id="rename" required maxlength="60" value="'+esc(initial)+'">':'')+'</label><div class="tools"><button class="primary">'+(input?'حفظ':'تأكيد')+'</button><button id="cancelAsk" type="button">إلغاء</button></div></form>',()=>resolve(null));
+   $('askForm').onsubmit=e=>{e.preventDefault();resolve(input?$('rename').value:true);closeModal()};
+   $('cancelAsk').onclick=closeModal;
+   $(input?'rename':'cancelAsk').focus();
+ });
+}

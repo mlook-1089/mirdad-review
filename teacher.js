@@ -9,30 +9,25 @@ function render(){
   if(classFilterId){
     pool=students.filter(s=>s.classId===classFilterId);
     const cls=(classesList||[]).find(c=>c.id===classFilterId);
-    if(cls&&!document.querySelector('.class-filter-badge')){
-      const h=document.querySelector('.banner h1');
-      if(h)h.insertAdjacentHTML('afterend','<small class="class-filter-badge">'+esc(cls.name)+' · <a href="/teacher">عرض الكل الطلاب</a></small>');
-    }
+    document.querySelector('.mast h1').textContent=cls?.name||'الحلقة غير متاحة';
   }
   const group=pool.map(s=>({s,...S.status(s,date)}));
   const due=group.filter(r=>r.pages.length);
   const done=due.filter(r=>!r.todo.length);
-  $('stats').innerHTML=[['الطلاب',group.length],['عليهم ورد',due.length],['أتمّوا الورد',done.length],['لم يُتمّوا',due.length-done.length]]
-    .map(([key,n])=>'<div><strong>'+toAr(n)+'</strong>'+key+'</div>').join('');
-  $('list').innerHTML=group.filter(({s})=>s.name.includes(q)).map(({s,state,done,pages})=>{
+  metrics([['الطلاب',group.length,'people'],['عليهم ورد',due.length,'book'],['أتمّوا الورد',done.length,'check'],['لم يُتمّوا',due.length-done.length,'clock']]);
+  const filter=$('progressFilter').value;
+  const result=group.filter(({s,state,todo})=>s.name.includes(q)&&(!filter||filter===(!s.plans.length?'waiting':todo.length?'unfinished':state)));
+  $('resultCount').textContent='عدد الطلاب · '+toAr(result.length);
+  $('list').innerHTML=result.map(({s,state,done,pages})=>{
     const p=s.plans.at(-1);
-    if(!p){
-      return `<article data-id="${s.id}"><div class="line"><h2>${esc(s.name)}</h2><b class="tag pending">لا خطة</b></div>
-        <p>لم تُضبط خطة بعد — من المدير يصل مستوردًا، اضبط ورده من زر "تعديل الخطة".</p>
-        <div class="tools"><button data-do="plan">تعديل الخطة</button><button data-do="reset">تجديد الرمز</button></div></article>`;
-    }
-    return `<article data-id="${s.id}"><div class="line"><h2>${esc(s.name)}</h2>${p===s.plans[0]&&p.start>date?'لم تبدأ الخطة':badge(state)}</div>
-      <p>${pages.length?ranges(pages)+' · '+toAr(done)+' من '+toAr(pages.length):'لا ورد اليوم'}</p>
-      <div class="track"><i style="width:${100*done/(pages.length||1)}%"></i></div>
-      <small>${p.start>date?'من '+pretty(p.start)+' · ':''}الأحزاب ${p.hizbs.map(toAr).join('، ')} · ${toAr(p.count)} وجهًا · ${p.days.map(n=>days[n]).join('، ')}</small>
-      <div class="tools"><button data-do="plan">تعديل الخطة</button><button data-do="log">السجل</button><button data-do="reset">تجديد الرمز</button></div></article>`;
-  }).join('')||'<div class="blank">'+(q?'لم نجد طالبًا بهذا الاسم.':'أضف أول طالب وحدّد محفوظه لتظهر هنا متابعة ورد اليوم.')+'</div>';
+    const info=!p?'بانتظار تحديد الخطة':pages.length?ranges(pages):p===s.plans[0]&&p.start>date?'تبدأ الخطة '+pretty(p.start):'لا ورد اليوم';
+    return `<article data-id="${s.id}" class="pupil">
+    <div>${person(s.name)}<small>${esc(info)}</small></div>
+    <div class="coverage">${!p?'<b class="tag pending">بلا خطة</b>':pages.length?badge(state)+' <small>'+toAr(done)+' من '+toAr(pages.length)+'</small><div class="track"><i style="width:'+100*done/pages.length+'%"></i></div>':'<small>لا ورد اليوم</small>'}</div>
+    <div class="tools"><button data-do="plan" class="soft">${p?'تعديل الخطة':'تحديد الخطة'}</button><button data-do="log">السجل</button><button data-do="reset">تجديد الرمز</button></div></article>`;
+  }).join('')||'<div class="empty">'+(q||filter?'لا يوجد طلاب بهذه المواصفات.':'أضف طالبًا لتبدأ متابعة المراجعة.')+'</div>';
 }
+$('progressFilter').onchange=render;
 $('find').oninput=render;
 $('add').onclick=()=>editor();
 $('list').onclick=async e=>{
@@ -41,7 +36,7 @@ $('list').onclick=async e=>{
   const s=students.find(x=>x.id===e.target.closest('article').dataset.id);
   if(action==='plan')editor(s);
   if(action==='log')historyFor(s);
-  if(action==='reset'&&confirm('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟')){
+  if(action==='reset'&&await ask('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟')){
     e.target.disabled=true;
     try{const out=await api('reset',{id:s.id});render();invite(s.name,out.code)}
     catch(err){toast(failure(err),'bad');e.target.disabled=false}
@@ -56,7 +51,7 @@ function invite(name,code){
   };
 }
 function editor(s){
-  const p=s?.plans.at(-1)||{days:[0,1,2,3,4],hizbs:[],count:2,start:date};
+  const p=s?.plans.at(-1)||{days:[0,1,2,3,4],hizbs:s?.hizbsMemorized||[],count:2,start:date};
   const min=s?.log[date]?S.shift(date,1):date;
   const buttons=(arr,selected,name)=>arr.map(([n,label])=>`<label><input type="checkbox" name="${name}" value="${n}" ${selected.includes(n)?'checked':''}><span>${label}</span></label>`).join('');
   openModal(s?'تعديل خطة '+s.name:'إضافة طالب',`
@@ -98,14 +93,14 @@ function editor(s){
     const name=$('pname').value.trim();
     $('save').disabled=true;
     try{
-      const out=await api(s?'plan':'create',{name,plan:plan(),id:s?.id});
+      const out=await api(s?'plan':'create',{name,plan:plan(),id:s?.id,...(!s&&classFilterId?{classId:classFilterId}:{})});
       closeModal();$('find').value='';render();
       if(out.code)invite(name,out.code);else toast('حُفظت الخطة','ok');
     }catch(err){if($('issue')){$('issue').textContent=failure(err);$('save').disabled=false}}
   };
 }
 $('csv').onclick=()=>{
-  const table=[['الطالب','التاريخ','الورد','المطلوب','المكتمل','الحالة'],...students.flatMap(s=>rows(s).map(r=>[s.name,r.d,ranges(r.pages),r.pages.length,r.done,states[r.state]]))];
+  const table=[['الطالب','التاريخ','الورد','المطلوب','المكتمل','الحالة'],...students.filter(s=>!classFilterId||s.classId===classFilterId).flatMap(s=>rows(s).map(r=>[s.name,r.d,ranges(r.pages),r.pages.length,r.done,states[r.state]]))];
   const csv=table.map(row=>row.map(x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));

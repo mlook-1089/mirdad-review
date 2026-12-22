@@ -14,44 +14,41 @@ function render(){
   $('date').textContent=pretty(date);
   renderStats();
   renderClasses();
-  renderStudents();
   renderClassFilterOptions();
+  renderStudents();
 }
 
 function renderStats(){
   const totalH=students.reduce((n,s)=>n+((s.hizbsMemorized||[]).length),0);
   const assigned=students.filter(s=>s.plans&&s.plans.length).length;
-  const cells=[
-    ['الطلاب',students.length],
-    ['الحلقات',classesList.length],
-    ['لديهم خطة',assigned,students.length?' من '+toAr(students.length):''],
-    ['مجموع الأحزاب',totalH,' / '+toAr(students.length*60)]
-  ];
-  $('stats').innerHTML=cells.map(([k,n,extra])=>
-    `<div><div class="stat-k">${k}</div><div class="stat-v">${toAr(n)}${extra?'<small>'+extra+'</small>':''}</div></div>`
-  ).join('');
+  metrics([['الحلقات',classesList.length,'class'],['الطلاب',students.length,'people'],['بلا خطة',students.length-assigned,'clock'],['الأحزاب المحفوظة',totalH,'book']]);
 }
-
+function view(id){
+ for(const el of $('sections').children){
+   $(el.dataset.view).hidden=el.dataset.view!==id;
+   el.setAttribute('aria-pressed',String(el.dataset.view===id));
+ }
+}
+$('sections').onclick=e=>{const el=e.target.closest('[data-view]');if(el)view(el.dataset.view)};
+$('sample').onclick=()=>{
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['اسم الطالب','اسم الحلقة','الأحزاب المحفوظة']]);
+ ws['!cols']=[{wch:32},{wch:24},{wch:36}];
+ XLSX.utils.book_append_sheet(wb,ws,'الطلاب');XLSX.writeFile(wb,'نموذج مِرداد.xlsx');
+};
 function renderClasses(){
   const q=($('findClass').value||'').trim();
   const list=classesList.filter(c=>!q||c.name.includes(q));
   if(!list.length){
-    $('classList').innerHTML=`<div class="empty"><b>${q?'لا حلقة بهذا الاسم':'لم تُنشَأ حلقات بعد'}</b>${q?'':'أضِف حلقة من الزر الذهبي أعلاه، أو ارفع ملف Excel.'}</div>`;
+    $('classList').innerHTML=`<div class="empty"><b>${q?'لا حلقة بهذا الاسم':'لم تُنشَأ حلقات بعد'}</b>${q?'':'أضف حلقة جديدة أو استورد قائمة الطلاب.'}</div>`;
     return;
   }
   $('classList').innerHTML=list.map(c=>{
     const members=students.filter(s=>s.classId===c.id);
-    const link=classLink(c.id);
-    const countLabel=toAr(members.length)+' '+pluralAr(members.length,'طالب','طالبان','طلاب');
-    return `<article class="cls-card" data-cls="${c.id}">
-      <div class="cls-head"><h3 class="cls-name">${esc(c.name)}</h3><span class="cls-count">${countLabel}</span></div>
-      <div class="cls-link"><code>${esc(link)}</code>
-        <button type="button" data-act="copy" title="نسخ الرابط">نسخ</button>
-        <button type="button" data-act="open" title="فتح لوحة المعلّم للحلقة">فتح</button></div>
-      <div class="cls-tools">
-        <button data-act="rename">تسمية</button>
-        <button data-act="delete" class="danger">حذف</button>
-      </div></article>`;
+    const planned=members.filter(s=>s.plans.length).length;
+    return `<article data-cls="${c.id}">
+     <div class="class-title"><i>${glyph('class')}</i><div><h3>${esc(c.name)}</h3><small>عدد الطلاب ${toAr(members.length)}</small></div></div>
+     <div class="coverage"><small>لديهم خطة · ${toAr(planned)} من ${toAr(members.length)}</small><div class="track"><i style="width:${planned*100/(members.length||1)}%"></i></div></div>
+     <div class="tools"><button data-act="members">الطلاب</button><button data-act="copy">${glyph('copy')}نسخ الرابط</button><button data-act="open" class="soft">فتح ${glyph('arrow')}</button><button data-act="manage" aria-label="إدارة حلقة ${esc(c.name)}" title="إدارة الحلقة">•••</button></div></article>`;
   }).join('');
 }
 
@@ -78,7 +75,7 @@ function renderStudents(){
     const cls=s.classId?classesList.find(c=>c.id===s.classId):null;
     const p=s.plans.at(-1);
     const hizbs=s.hizbsMemorized||[];
-    const classCell=cls?`<span class="chip brand">${esc(cls.name)}</span>`:`<span class="chip">بلا حلقة</span>`;
+    const classCell=cls?`<span class="chip soft">${esc(cls.name)}</span>`:`<span class="chip">بلا حلقة</span>`;
     const hzCell=hizbs.length
       ?`<span class="hz-count">${toAr(hizbs.length)}</span> <small class="muted">من ٦٠</small>`
       :`<span class="hz-none">لا محفوظ</span>`;
@@ -86,15 +83,15 @@ function renderStudents(){
       ?`<span class="chip ok">${toAr(p.count)} وجه · ${toAr(p.hizbs.length)} حزب</span>`
       :`<span class="chip warn">بلا خطة</span>`;
     return `<tr data-id="${s.id}">
-      <td data-label="الطالب"><div class="st-name">${esc(s.name)}</div></td>
+      <td data-label="الطالب">${person(s.name)}</td>
       <td data-label="الحلقة">${classCell}</td>
       <td data-label="الأحزاب المحفوظة">${hzCell}</td>
       <td data-label="الخطة">${planCell}</td>
       <td class="row-tools" data-label=""><div class="row-tools-inner">
-        <button data-do="edit" class="primary sm">تعديل</button>
+        <button data-do="edit" class="soft sm">تعديل</button>
         <button data-do="log" class="sm">السجل</button>
-        <button data-do="reset" class="sm icon-btn" title="تجديد الرمز" aria-label="تجديد الرمز">⟳</button>
-        <button data-do="delete" class="sm icon-btn danger" title="حذف" aria-label="حذف">×</button>
+        <button data-do="reset" class="sm icon-btn" title="تجديد الرمز" aria-label="تجديد الرمز">تجديد الرمز</button>
+        <button data-do="delete" class="sm icon-btn danger" title="حذف" aria-label="حذف">حذف</button>
       </div></td></tr>`;
   }).join('');
   $('list').innerHTML=`<div class="table-wrap"><table class="u-tbl">
@@ -116,10 +113,15 @@ $('classList').onclick=async e=>{
   const art=btn.closest('article');const id=art.dataset.cls;
   const c=classesList.find(x=>x.id===id);if(!c)return;
   const act=btn.dataset.act;
-  if(act==='copy')copyText(classLink(id),'الرابط');
+  if(act==='members'){
+    $('classFilter').value=id;$('find').value='';renderStudents();view('studentsSection');
+  }else if(act==='manage'){
+    openModal(c.name,'<div class="tools"><button id="ren">تغيير الاسم</button><button class="danger" id="del">حذف الحلقة</button></div>');
+    for(const [el,key] of [['ren','rename'],['del','delete']])$(el).onclick=()=>{closeModal();btn.dataset.act=key;btn.click();btn.dataset.act='manage'};
+  }else if(act==='copy')copyText(classLink(id),'الرابط');
   else if(act==='open')window.open(classLink(id),'_blank','noopener');
   else if(act==='rename'){
-    const name=prompt('اسم الحلقة الجديد',c.name);
+    const name=await ask('اسم الحلقة الجديد',c.name);
     if(name&&name.trim()&&name.trim()!==c.name){
       try{await api('classRename',{classId:id,name:name.trim()});toast('حُدّث اسم الحلقة.','ok');render();}
       catch(err){toast(failure(err),'bad');}
@@ -127,7 +129,7 @@ $('classList').onclick=async e=>{
   }else if(act==='delete'){
     const members=students.filter(s=>s.classId===id).length;
     const msg='سيُحذف "'+c.name+'". '+(members?toAr(members)+' طالب سيبقى بلا حلقة.':'لا طلاب فيها.')+' هل تتابع؟';
-    if(confirm(msg)){
+    if(await ask(msg)){
       try{await api('classDelete',{classId:id});toast('حُذفت الحلقة.','ok');render();}
       catch(err){toast(failure(err),'bad');}
     }
@@ -141,12 +143,12 @@ $('list').onclick=async e=>{
   if(act==='edit')studentEditor(s);
   else if(act==='log')historyFor(s);
   else if(act==='reset'){
-    if(!confirm('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟'))return;
+    if(!await ask('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟'))return;
     btn.disabled=true;
     try{const out=await api('reset',{id:s.id});render();invite(s.name,out.code);}
     catch(err){toast(failure(err),'bad');btn.disabled=false;}
   }else if(act==='delete'){
-    if(!confirm('سيُحذف "'+s.name+'" وكل سجلّه نهائيًا. هل تتابع؟'))return;
+    if(!await ask('سيُحذف "'+s.name+'" وكل سجلّه نهائيًا. هل تتابع؟'))return;
     try{await api('delete',{id:s.id});toast('حُذف الطالب.','ok');render();}
     catch(err){toast(failure(err),'bad');}
   }
@@ -172,7 +174,7 @@ function classDialog(){
     e.preventDefault();
     const name=$('clsName').value.trim();if(!name)return;
     const btn=$('classForm').querySelector('button[type=submit]');btn.disabled=true;
-    try{await api('classCreate',{name});closeModal();toast('أُنشئت الحلقة.','ok');render();}
+    try{await api('classCreate',{name});closeModal();toast('أُنشئت الحلقة.','ok');$('findClass').value='';view('classesSection');render();}
     catch(err){$('issue').textContent=failure(err);btn.disabled=false;}
   };
 }
@@ -181,7 +183,7 @@ function classDialog(){
 function studentEditor(s){
   const existingHizbs=s?.plans.at(-1)?.hizbs||s?.hizbsMemorized||[];
   const p=s?.plans.at(-1)||{days:[0,1,2,3,4],count:2,start:date};
-  const classId=s?.classId||'';
+  const classId=s?.classId||(!s&&$('classFilter').value!=='__none'?$('classFilter').value:'');
   const min=s?.log[date]?S.shift(date,1):date;
   const choices=(arr,selected,name)=>arr.map(([n,lab])=>`<label><input type="checkbox" name="${name}" value="${n}" ${selected.includes(n)?'checked':''}><span>${lab}</span></label>`).join('');
   const classOpts=`<option value="">— بلا حلقة —</option>`+
@@ -230,7 +232,7 @@ function studentEditor(s){
     try{
       const body={name,plan:plan(),id:s?.id,classId:cls,hizbsMemorized:hizbs};
       const out=await api(s?'plan':'create',body);
-      closeModal();$('find').value='';render();
+      closeModal();$('find').value='';$('classFilter').value='';view('studentsSection');render();
       if(out.code)invite(name,out.code);else toast('حُفظت البيانات','ok');
     }catch(err){if($('issue')){$('issue').textContent=failure(err);$('save').disabled=false;}}
   };
@@ -400,6 +402,7 @@ async function commitImport(){
     const out=await api('importRoster',{rows});
     const added=out.summary.added,errs=out.summary.errors.length;
     toast('استيراد: '+toAr(added)+(errs?' · '+toAr(errs)+' خطأ':''),'ok');
+    $('importCard').hidden=true;view('studentsSection');
     showCreatedCodes(out.createdCodes||[]);
     importStaged=null;$('importPreview').hidden=true;$('xlFile').value='';
     render();

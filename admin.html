@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B3B5C">
+<meta name="theme-color" content="#103f39">
 <meta name="description" content="إدارة مِرْداد — الحلقات والطلاب والأحزاب المحفوظة">
 <title>الإدارة · مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css?v=34">
-<link rel="stylesheet" href="portal.css?v=34">
-<link rel="stylesheet" href="admin.css?v=34">
+<link rel="stylesheet" href="portal.css?v=41">
+
+<link rel="stylesheet" href="ui.css?v=41">
 </head>
-<body data-role="teacher">
+<body data-page="admin" data-role="teacher">
 
 <div class="net-bar" id="netBar"></div>
 
 <header><div class="line"><div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 36 Q12 30 3 31 V10 Q12 10 20 16 Q28 10 37 10 V31 Q28 30 20 36V16M8 16L15 19M8 22L15 25M32 16L25 19M32 22L25 25"/><path d="M20 2l4 5-4 5-4-5Z" fill="#c59643" stroke="none"/></svg>مِرْداد</div>
-<div class="tools"><button id="themeBtn" aria-label="تبديل المظهر">◐</button><button id="exit" hidden>خروج</button></div></div></header>
+<div class="tools"><button id="history" hidden>السجل</button><button id="themeBtn" aria-label="تبديل المظهر"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg></button><button id="exit" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></svg>خروج</button></div></div></header>
 
 <main id="gate" hidden><section class="entry">
 <div class="arch"><svg viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="tile" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 0L36 36H0L36 0ZM18 0L36 18 18 36 0 18Z" stroke="#ecdaa1" fill="none" stroke-width=".65"/></pattern></defs>
@@ -24,51 +25,35 @@
 <path d="M62 180V102Q62 51 150 12Q238 51 238 102V180" fill="#104c43" stroke="#e6c583" stroke-width="1.4"/>
 <path d="M70 180V102Q70 55 150 21Q230 55 230 102V180" stroke="#e6c583" fill="none" opacity=".55"/>
 <g fill="#faf1d8" stroke="#c59a52" stroke-linejoin="round"><path d="M150 137L96 113V65Q127 68 150 85Q173 68 204 65V113Z"/><path d="M150 137V85M103 61Q130 64 150 80Q170 64 197 61M117 150L150 137L183 150" fill="none" stroke-width="3"/><path d="M108 79L139 91M108 87L139 99M108 95L134 105M192 79L161 91M192 87L161 99M192 95L166 105"/></g>
-</svg></div>
-<form id="login"><h1>بوابة الإدارة</h1><p>أدِر الحلقات والطلاب وإحصاءات المحفوظ.</p>
-<label for="code">رمز المدير · خمسة أرقام</label><div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="•••••" id="code"><button type="button" id="reveal">إظهار</button></div>
-<p id="error" role="alert"></p><button class="primary wide">دخول لوحة الإدارة</button>
-<a href="/teacher">دخول المعلّم ←</a></form></section></main>
+</svg><div class="wordmark">مِرْداد</div><span>المراجعة القرآنية</span></div>
+<form id="login">
+ <nav aria-label="بوابات الدخول"><a href="/" >الطالب</a><a href="/teacher" >المعلّم</a><a href="/admin" aria-current="page">المدير</a></nav>
+ <h1>إدارة الحلقات</h1><p>أدر الحلقات وحسابات الطلاب من مكان واحد.</p>
+ <label for="code">رمز المدير<small>٥ أرقام</small></label>
+ <div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="•••••" id="code" aria-describedby="error"><button type="button" id="reveal">إظهار</button></div>
+ <p id="error" role="alert"></p><button class="primary wide">دخول المدير<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H4m6-6-6 6 6 6"/></svg></button></form></section></main>
 
-<main id="desk" hidden>
-
-<!-- Hero banner with KPI strip -->
-<section class="hero">
-  <div class="hero-top">
-    <div>
-      <h1>لوحة الإدارة</h1>
-      <div class="hero-sub" id="date"></div>
-    </div>
-    <div class="hero-actions">
-      <button id="add" class="primary">＋ طالب جديد</button>
-      <button id="newClass" class="ghost">＋ حلقة جديدة</button>
-      <button id="toggleImport" class="ghost">⬆︎ استيراد Excel</button>
-      <button id="csv" class="ghost">⬇︎ تصدير</button>
-    </div>
-  </div>
-  <div class="kpi" id="stats"></div>
-</section>
-
-<!-- Import card (collapsible) -->
-<section class="sec" id="importCard" hidden>
+<main id="desk" hidden><section class="mast"><div><small id="date"></small><h1>إدارة الحلقات</h1></div>
+ <div class="tools"><button class="primary" id="add"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة طالب</button><button id="newClass"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V10Q4 6 12 2q8 4 8 8v11ZM9 21v-7q0-2 3-4 3 2 3 4v7"/></svg>حلقة جديدة</button><button id="toggleImport"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>استيراد Excel</button><button id="csv"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>تصدير</button></div></section>
+ <div id="stats"></div><nav id="sections" aria-label="إدارة الحسابات"><button data-view="classesSection" aria-pressed="true"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V10Q4 6 12 2q8 4 8 8v11ZM9 21v-7q0-2 3-4 3 2 3 4v7"/></svg>الحلقات</button><button data-view="studentsSection" aria-pressed="false"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 20v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4a4 4 0 0 1 0 7m1 2q5 1 5 7"/></svg>الطلاب</button></nav><section class="sec" id="importCard" hidden>
   <div class="sec-head">
     <div><h2>استيراد من Excel</h2><div class="sec-sub">أنشئ حسابات الطلاب ورموز الدخول دفعة واحدة من ملف.</div></div>
     <button id="closeImport" class="link">إغلاق</button>
   </div>
   <label class="drop" for="xlFile">
     <input type="file" id="xlFile" accept=".xlsx,.xls,.csv">
-    <div class="drop-ico">⬆︎</div>
+    <div class="drop-ico"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></div>
     <b>اسحب ملف Excel هنا أو اضغط للاختيار</b>
-    <small>الأعمدة المطلوبة: اسم الطالب · اسم الحلقة · الأحزاب المحفوظة (اختياري)</small>
+    <small>اسم الطالب واسم الحلقة مطلوبان، والأحزاب المحفوظة اختيارية.</small>
   </label>
-  <p class="drop-hint">صيغة الأحزاب: أرقام مفصولة بفواصل، أو نطاقات، مثل <code>١،٢،٥-٨</code>. تُعبّأ خلايا الأحزاب للطالب مباشرة بعد الرفع.</p>
+  <button id="sample">تنزيل نموذج Excel</button><p class="drop-hint">اكتب أرقام الأحزاب أو نطاقاتها مثل <code>١،٢،٥-٨</code>.</p>
   <div id="importPreview" hidden></div>
 </section>
 
 <!-- Classes section -->
 <section class="sec" id="classesSection">
   <div class="sec-head">
-    <div><h2>الحلقات</h2><div class="sec-sub">انسخ رابط الحلقة لمشاركته مع معلّمها.</div></div>
+    <div><h2>الحلقات</h2><div class="sec-sub">يفتح الرابط لوحة المعلّم مع عرض طلاب الحلقة.</div></div>
     <div class="sec-tools">
       <input type="search" placeholder="ابحث باسم الحلقة" aria-label="بحث في الحلقات" id="findClass">
     </div>
@@ -77,7 +62,7 @@
 </section>
 
 <!-- Students section -->
-<section class="sec" id="studentsSection">
+<section class="sec" id="studentsSection" hidden>
   <div class="sec-head">
     <div><h2>الطلاب</h2><div class="sec-sub" id="studentsCount"></div></div>
     <div class="sec-tools">
@@ -104,7 +89,7 @@
 <script src="quran-data.js"></script>
 <script src="quran-helpers.js?v=34"></script>
 <script src="mushaf-index.js?v=34"></script>
-<script src="schedule.js?v=34"></script>
-<script src="common.js?v=34"></script>
-<script src="admin.js?v=34"></script>
+<script src="schedule.js?v=41"></script>
+<script src="common.js?v=41"></script>
+<script src="admin.js?v=41"></script>
 </body></html>

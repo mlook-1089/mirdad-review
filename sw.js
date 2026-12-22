@@ -2,14 +2,14 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v35';
+const APP = 'mirdad-app-v41';
 const RUNTIME = 'mirdad-rt-v35';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html', './common.js?v=31','./portal.css?v=31','./schedule.js?v=31',
+  './index.html','./ui.css?v=41', './common.js?v=41','./portal.css?v=41','./schedule.js?v=41',
   './style.css?v=31',
-  './app.js?v=31','./offline.js?v=32','./reader-tools.js?v=31',
+  './app.js?v=41','./offline.js?v=41','./reader-tools.js?v=31',
   './asr-worker.js?v=31',
   './quran-data.js',
   './quran-engine.js?v=3',

@@ -641,7 +641,10 @@ function render(){
   $('remaining').textContent=pages.length?toAr(done)+' / '+toAr(pages.length):'';
   document.body.classList.add('immersive');
   $('empty').hidden=!!pages.length;
-  if(!pages.length){
+  if(!s.plans.length){
+    $('empty').textContent='يمكنك القراءة حتى يحدّد المعلّم وردك.';
+    $('restLabel').textContent='قراءة حرة';
+  }else if(!pages.length){
     let d=S.shift(date,1);
     while(!S.status(s,d).pages.length)d=S.shift(d,1);
     $('empty').textContent='الورد القادم · '+pretty(d)+' · '+ranges(S.status(s,d).pages);
@@ -651,7 +654,7 @@ function render(){
   for(const n of readyPages)sheets[n-1].replaceChildren();
   readyPages.clear();
   if(restore)jump(place);
-  else goToPage((todo[0]||pages[0]||S.cycle(s.plans.at(-1))[0]).page);
+  else goToPage((todo[0]||pages[0]||(s.plans.length?S.cycle(s.plans.at(-1))[0]:{page:1})).page);
   if(localStorage.getItem(offlineEnabled)===s.id)$('downloadPrint').hidden=false;
   retryPending();
 }
