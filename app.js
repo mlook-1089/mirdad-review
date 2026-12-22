@@ -21,8 +21,6 @@ function confetti() {
   }
   setTimeout(() => wrap.remove(), 3500);
 }
-if ($('musPrev')) $('musPrev').onclick = () => stepMushaf(-1);
-if ($('musNext')) $('musNext').onclick = () => stepMushaf(1);
 
 /* ============ المحرك الصوتي — كما كان ============ */
 function ensureWorker() {
@@ -181,6 +179,8 @@ function displayPage(p){
   const v=assignment.pages[position];
   active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('title').textContent=active?(assignment.todo.length?'ورد اليوم · ':'أتممت ورد اليوم · ')+label(v):'صفحة '+toAr(p);
+  $('sheetNumber').textContent='ص '+toAr(p);
+  $('restLabel').hidden=!!assignment.pages.length;
   $('recordBtn').hidden=!active;
   $('backToPlan').hidden=!!active||!assignment.pages.length;
   $('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
@@ -211,15 +211,51 @@ window.addEventListener('resize',()=>{
   clearTimeout(resizeTimer);
   resizeTimer=setTimeout(()=>{if(pageNumber)rail.scrollLeft=-(pageNumber-1)*rail.clientWidth},120);
 });
+let idleTimer;
+function armDismiss(){
+  clearTimeout(idleTimer);
+  if(!document.body.classList.contains('controls'))return;
+  idleTimer=setTimeout(()=>{
+    if(!locked() && $('modalWrap').hidden && $('currentResult').hidden &&
+       !document.querySelector('.dock :focus-visible')){
+      document.body.classList.remove('controls');
+    }
+  },4500);
+}
 function toggleControls(){
-  if(recording||!locked())document.body.classList.toggle('controls');
+  if(recording||!locked()){
+    const shown=document.body.classList.toggle('controls');
+    if(!shown)$('currentResult').hidden=true;
+  }
+  armDismiss();
 }
 rail.onclick=toggleControls;
+const dock=document.querySelector('.dock');
+dock.addEventListener('pointerenter',()=>clearTimeout(idleTimer));
+dock.addEventListener('pointerleave',armDismiss);
+$('more').onclick=()=>{
+  if(locked())return;
+  clearTimeout(idleTimer);
+  const options=$('options');
+  openModal('وردي', '',()=>{
+    $('optionsHome').append(options);
+    armDismiss();
+  });
+  $('modalBody').append(options);
+  const themeLabel=()=>$('appearance').textContent=document.documentElement.classList.contains('dark')?'الوضع النهاري':'الوضع الليلي';
+  themeLabel();
+  $('appearance').onclick=()=>{$('themeBtn').click();themeLabel()};
+  $('signOut').onclick=()=>$('exit').click();
+  $('modalClose').focus({preventScroll:true});
+};
+$('musPrev').onclick=()=>{closeModal();stepMushaf(-1)};
+$('musNext').onclick=()=>{closeModal();stepMushaf(1)};
 $('backToPlan').onclick=()=>goToPage((assignment.todo[0]||assignment.pages[0]).page);
 document.addEventListener('keydown',e=>{
-  if(!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
+  if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
-  if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();toggleControls()}
+  if(e.key==='Escape'&&document.body.classList.contains('controls'))toggleControls();
+  if(['Enter',' '].includes(e.key)){e.preventDefault();toggleControls()}
 });
 
 
@@ -531,7 +567,7 @@ function render(){
   const s=students[0];
   currentStudentId=s.id;
   $('reader').hidden=$('history').hidden=false;
-  $('history').onclick=()=>historyFor(students[0]);
+  $('history').onclick=()=>{if(!locked()){historyFor(students[0]);modalOnClose=armDismiss}};
   $('hello').textContent=s.name+' · '+pretty(date);
   assignment=S.status(s,date);
   const {pages,todo,done}=assignment;

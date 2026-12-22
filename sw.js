@@ -2,23 +2,23 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v26';
-const RUNTIME = 'mirdad-rt-v26';
+const APP = 'mirdad-app-v27';
+const RUNTIME = 'mirdad-rt-v27';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html', './common.js?v=26','./portal.css?v=26','./schedule.js?v=26',
-  './style.css?v=26',
-  './app.js?v=26',
-  './asr-worker.js?v=26',
+  './index.html', './common.js?v=27','./portal.css?v=27','./schedule.js?v=27',
+  './style.css?v=27',
+  './app.js?v=27',
+  './asr-worker.js?v=27',
   './quran-data.js',
   './quran-engine.js?v=3',
-  './quran-helpers.js?v=26',
-  './quran-match.js?v=26',
-  './live-audio.js?v=26',
-  './capture-worklet.js?v=26',
-  './mushaf-index.js?v=26',
-  './mushaf-view.js?v=26',
+  './quran-helpers.js?v=27',
+  './quran-match.js?v=27',
+  './live-audio.js?v=27',
+  './capture-worklet.js?v=27',
+  './mushaf-index.js?v=27',
+  './mushaf-view.js?v=27',
   './manifest.json'
 ];
 

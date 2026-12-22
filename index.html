@@ -7,15 +7,15 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=26">
-<link rel="stylesheet" href="portal.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="portal.css?v=27">
 </head>
 <body data-role="student">
 
 <div class="net-bar" id="netBar"></div>
 
 <header><div class="line"><div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 36 Q12 30 3 31 V10 Q12 10 20 16 Q28 10 37 10 V31 Q28 30 20 36V16M8 16L15 19M8 22L15 25M32 16L25 19M32 22L25 25"/><path d="M20 2l4 5-4 5-4-5Z" fill="#c59643" stroke="none"/></svg>مِرْداد</div>
-<div class="tools"><button id="history" hidden>سجلّي</button><button id="themeBtn" aria-label="تبديل المظهر">◐</button><button id="exit" hidden>خروج</button></div></div></header>
+<div class="tools"><button id="themeBtn" aria-label="تبديل المظهر">◐</button><button id="exit" hidden>خروج</button></div></div></header>
 <main id="gate" hidden><section class="entry">
 <div class="arch"><svg viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="tile" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 0L36 36H0L36 0ZM18 0L36 18 18 36 0 18Z" stroke="#ecdaa1" fill="none" stroke-width=".65"/></pattern></defs>
 <path fill="url(#tile)" opacity=".38" d="M0 0H300V180H0Z"/>
@@ -27,8 +27,11 @@
 <label for="code">رمز الطالب · خمسة أرقام</label><div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="•••••" id="code"><button type="button" id="reveal">إظهار</button></div>
 <p id="error" role="alert"></p><button class="primary wide">الدخول إلى وردي</button>
 <a href="/teacher">دخول المعلّم ←</a></form></section></main>
-<main id="reader" hidden><div class="line"><div><small id="hello"></small><h1 id="title"></h1></div><b id="remaining"></b></div>
+<main id="reader" hidden><div id="optionsHome" hidden><section id="options"><div class="line"><div><small id="hello"></small><h1 id="title"></h1></div><b id="remaining"></b></div>
 <div class="track"><i id="progress"></i></div><div id="empty" hidden></div>
+<div class="pageActions"><button id="musPrev">→ السابق</button><span id="sheetNumber"></span><button id="musNext">التالي ←</button></div>
+<div class="accountActions"><button id="appearance"></button><button id="signOut">تسجيل الخروج</button></div>
+</section></div>
 <section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
         <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
         <span hidden id="musSave"></span>
@@ -37,7 +40,8 @@
         <span hidden id="musTimer"><span id="musRecDot"></span><time id="musTime">٠٠:٠٠</time></span>
         <span hidden id="musClose"></span>
         <!-- مخفي: أزرار التنقل تبقى للتوافق مع كود التنقل -->
-</div><div class="dock"><button id="musPrev" aria-label="الوجه السابق">→</button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
+</div><div class="dock" role="group" aria-label="أدوات التسميع">
+<button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -45,7 +49,8 @@
               <line x1="8" y1="23" x2="16" y2="23"/>
             </svg>
           <span id="action">بدء التسميع</span><time dir="ltr" id="timer"></time></button>
-<button id="musNext" aria-label="الوجه التالي">←</button></div></div>
+<span id="restLabel" hidden>اليوم راحة</span>
+<button id="more" aria-label="تفاصيل الورد والخيارات" title="تفاصيل الورد والخيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div></div>
 <div id="recState" role="status"></div><div hidden id="recHint"></div><div hidden id="waveform"></div>        <div id="livePanel" class="live-card" hidden>
           <div class="live-head">
             <h3>المطابقة اللحظية</h3>
@@ -78,10 +83,10 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=26"></script>
-<script src="mushaf-index.js?v=26"></script>
-<script src="schedule.js?v=26"></script><script src="common.js?v=26"></script><script src="quran-match.js?v=26"></script>
-<script src="live-audio.js?v=26"></script>
-<script src="mushaf-view.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="quran-helpers.js?v=27"></script>
+<script src="mushaf-index.js?v=27"></script>
+<script src="schedule.js?v=27"></script><script src="common.js?v=27"></script><script src="quran-match.js?v=27"></script>
+<script src="live-audio.js?v=27"></script>
+<script src="mushaf-view.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body></html>

@@ -119,23 +119,41 @@ body.immersive{overflow:hidden;overscroll-behavior:none}
 .folio{flex:none;height:24px;line-height:22px;color:var(--mus-gold);font-size:14px}
 .sheet .plain{height:100%;width:100%;scrollbar-width:none;line-height:1.95;font-size:clamp(20px,min(5.6vw,3.4dvh),34px)}
 .chapter,.bism{text-align:center;color:var(--mus-gold)}
-.immersive header,.immersive #reader>.line,.immersive .dock,.immersive #empty,.immersive #currentResult,.immersive #initPanel,.immersive #livePanel{
-  position:fixed;z-index:6;left:50%;transform:translateX(-50%);width:min(100%,660px);
-  background:var(--card);padding:10px 14px;border:0;margin:0!important;
-  transition:opacity .16s;box-shadow:none
+
+.immersive header,.immersive #recState,.immersive #liveDetail,.immersive .live-head{display:none}
+.immersive .dock,.immersive :is(#initPanel,#currentResult,#livePanel){
+  position:fixed;z-index:6;left:50%;transform:translate(-50%,0);margin:0!important;
+  background:var(--card);box-shadow:0 4px 22px #102b2426;
+  transition:opacity .18s ease,transform .22s ease,visibility 0s
 }
-.immersive header{top:0;padding:env(safe-area-inset-top) 0 0}
-.immersive #reader>.line{top:calc(64px + env(safe-area-inset-top));border-radius:0 0 14px 14px}
-.immersive #reader h1{font-size:16px}
-.immersive .dock{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0}
-.immersive #currentResult,.immersive #empty,.immersive #livePanel,.immersive #initPanel{
- bottom:calc(68px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;max-height:48dvh;overflow:auto
+.immersive .dock{
+  bottom:calc(env(safe-area-inset-bottom) + 9px);padding:5px;gap:4px;
+  width:min(278px,calc(100% - 18px));border-radius:32px;
 }
-.immersive #livePanel{color:var(--ink);background:var(--card)}
-.immersive #livePanel .live-head,.immersive #liveDetail,.immersive #recState,.immersive #reader>.track{display:none}
+.dock button,.dock #history{border:0;border-radius:24px;min-height:44px;height:44px;font-size:15px}
+.dock #history,.dock #more{
+  width:44px;flex:none;padding:10px;display:grid;place-items:center;background:transparent
+}
+.dock #history:hover,.dock #more:hover{background:var(--brand-soft)}
+.dock svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.dock #recordBtn,.dock #backToPlan{font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
+.dock #recordBtn svg{height:18px;width:18px}
+#restLabel{color:var(--ink2);font-size:14px}
+.immersive :is(#initPanel,#currentResult,#livePanel){
+ bottom:calc(70px + env(safe-area-inset-bottom));border-radius:16px;max-height:42dvh;
+ overflow:auto;width:min(360px,94vw);padding:8px;color:var(--ink)
+}
 .immersive #initPanel{z-index:7}
-.immersive:not(.controls) :is(header,#reader>.line,.dock,#currentResult,#empty,#initPanel,#livePanel){
- visibility:hidden;opacity:0;pointer-events:none
+.immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more){display:none}
+.immersive:has(#recordBtn.on) .dock{width:175px}
+.immersive:not(.controls) :is(.dock,#currentResult,#initPanel,#livePanel){
+ visibility:hidden;opacity:0;pointer-events:none;transform:translate(-50%,9px);
+ transition:opacity .14s,transform .18s,visibility 0s .18s
 }
+#options{display:grid;gap:16px}
+#options h1{font-size:17px;line-height:1.6}
+#options #empty{box-shadow:none;border:none;padding:4px;font-size:14px}
+.pageActions,.accountActions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.accountActions button{flex:1}
+#signOut{color:var(--bad)}
 @media(prefers-reduced-motion:reduce){.immersive *{transition:none!important}}
-.immersive:has(#recordBtn.on) :is(header,#reader>.line,#musPrev,#musNext){display:none}
