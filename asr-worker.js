@@ -1,5 +1,5 @@
 'use strict';
-importScripts('quran-engine.js?v=3','live-audio.js?v=12');
+importScripts('quran-engine.js?v=3','live-audio.js?v=31');
 const VERSION='1.22.0';
 const CDN='https://cdn.jsdelivr.net/npm/onnxruntime-web@'+VERSION+'/dist/';
 const MODEL='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/';
@@ -23,8 +23,14 @@ async function init(){
  if(loading)return loading;
  loading=(async()=>{
   progress('runtime','تهيئة بيئة التحليل على الجهاز…');
-  if(!self.ort)importScripts(CDN+'ort.wasm.min.js');
-  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=CDN;ort.env.wasm.proxy=false;
+  let base=CDN;
+  try{
+    const c=await caches.open('mirdad-engine-v1');
+    const files=await Promise.all(['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'].map(n=>c.match('/mirdad-runtime/'+n)));
+    if(files.every(Boolean))base=self.location.origin+'/mirdad-runtime/';
+  }catch{}
+  if(!self.ort)importScripts(base+'ort.wasm.min.js');
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=base;ort.env.wasm.proxy=false;
   progress('download','تحميل النموذج القرآني (نحو 36 ميغابايت)…');
   const weights=await getAsset('model.int8.onnx',true);
   try{table=JSON.parse(new TextDecoder().decode(await getAsset('spelling.json')))}catch(e){table={}}
@@ -38,6 +44,10 @@ async function init(){
 let running=false;
 self.onmessage=async e=>{
  const {type,id}=e.data;
+ if(type==='check'){
+   try{await init();postMessage({type:'checked',ok:true})}catch{postMessage({type:'checked',ok:false})}
+   return;
+ }
  if(type?.startsWith('live-')){handleLive(e.data);return}
  if(type!=='analyze'||running||live)return;
  running=true;

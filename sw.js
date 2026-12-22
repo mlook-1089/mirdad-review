@@ -2,23 +2,23 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v28';
-const RUNTIME = 'mirdad-rt-v27';
+const APP = 'mirdad-app-v31';
+const RUNTIME = 'mirdad-rt-v31';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html', './common.js?v=27','./portal.css?v=27','./schedule.js?v=27',
-  './style.css?v=27',
-  './app.js?v=28',
-  './asr-worker.js?v=27',
+  './index.html', './common.js?v=31','./portal.css?v=31','./schedule.js?v=31',
+  './style.css?v=31',
+  './app.js?v=31','./offline.js?v=31','./reader-tools.js?v=31',
+  './asr-worker.js?v=31',
   './quran-data.js',
   './quran-engine.js?v=3',
-  './quran-helpers.js?v=28',
-  './quran-match.js?v=27',
-  './live-audio.js?v=27',
-  './capture-worklet.js?v=27',
-  './mushaf-index.js?v=27',
-  './mushaf-view.js?v=27',
+  './quran-helpers.js?v=31',
+  './quran-match.js?v=31',
+  './live-audio.js?v=31',
+  './capture-worklet.js?v=31',
+  './mushaf-index.js?v=31',
+  './mushaf-view.js?v=31',
   './manifest.json'
 ];
 
@@ -33,7 +33,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== APP && k !== RUNTIME && k !== MUSHAF && !k.startsWith('mirdad-quran-asr-')).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== 'mirdad-engine-v1' && k !== APP && k !== RUNTIME && k !== MUSHAF && !k.startsWith('mirdad-quran-asr-')).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -43,6 +43,10 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
+  if(url.origin===self.location.origin&&url.pathname.startsWith('/mirdad-runtime/')){
+    e.respondWith(caches.open('mirdad-engine-v1').then(async c=>(await c.match(req))||new Response('',{status:404})));return;
+  }
+  if(url.hostname==='huggingface.co'&&url.pathname.includes('/Abdou/quran-asr-small/'))return;
   // Mushaf pages (JSON from sard-rasd via jsdelivr-gh) and QCF fonts (tarteel): cache-first for offline tasmee'.
   const isMushafPage = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/sard-rasd') && url.pathname.includes('/public/data/mushaf/');
   const isMushafFont = url.hostname === 'static-cdn.tarteel.ai';

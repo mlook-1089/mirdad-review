@@ -306,6 +306,6 @@
 
   global.MushafView = {
     renderPage, applyHighlights, paintHighlights, pagesForRange, ensurePageFont, fetchPage,
-    qcfFamily, measurePage, SURAH_AR
+    qcfFamily, measurePage, SURAH_AR, pageUrl:PAGE_URL, fontUrl:qcfUrl
   };
 })(window);

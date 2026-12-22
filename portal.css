@@ -157,3 +157,33 @@ body.immersive{overflow:hidden;overscroll-behavior:none}
 .accountActions button{flex:1}
 #signOut{color:var(--bad)}
 @media(prefers-reduced-motion:reduce){.immersive *{transition:none!important}}
+
+.sheet .folio{padding:0 18px;min-height:24px;border:0;background:none;line-height:22px;border-radius:0}
+.sheet .folio:focus-visible{outline-offset:-3px}
+.ms-seg.ward-start,.ms-seg.ward-end{position:relative}
+.ward-start::before,.ward-end::after{
+  position:absolute;content:'';width:.36em;height:.36em;border-radius:50%;
+  pointer-events:none;z-index:2;top:max(0px,calc(50% - .89em))
+}
+.ward-start::before{background:#218558;right:0}
+.ward-end::after{background:#bc8d2d;left:0}
+.dark .ward-start::before{background:#62dca2}
+.dark .ward-end::after{background:#e4bd61}
+.located{animation:locateVerse 3s ease-out}
+@keyframes locateVerse{0%,50%{background-color:#c49d464d}100%{background-color:transparent}}
+#dailyLine{position:absolute;bottom:env(safe-area-inset-bottom);right:0;z-index:4;pointer-events:none;height:2px;width:100%;border:0;appearance:none;background:#aa915433;color:var(--ok);direction:rtl}
+#dailyLine::-webkit-progress-bar{background:transparent}
+#dailyLine::-webkit-progress-value{background:var(--ok);transition:width .3s}
+#dailyLine::-moz-progress-bar{background:var(--ok)}
+.indexActions,#jumpForm,#shortcuts,#categories{display:flex;gap:7px}
+.indexActions button,#categories button,#shortcuts button{flex:1;padding:7px}
+#jumpForm input{flex:1}
+#jumpForm button{min-height:42px}
+#shortcuts,#categories,#indexSearch{margin:10px 0}
+#categories [aria-pressed=true]{color:white;background:var(--brand)}
+#indexRows{max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+#indexRows button{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:right;border:0;border-radius:0;border-bottom:1px solid var(--line);min-height:45px}
+#indexRows small{white-space:nowrap}
+#offlineBox summary{justify-content:start;font-size:14px;color:var(--brand-ink)}
+#offlineBox button{margin-bottom:6px}
+#downloadState{font-size:13px}

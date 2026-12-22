@@ -7,8 +7,8 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=27">
-<link rel="stylesheet" href="portal.css?v=27">
+<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="portal.css?v=31">
 </head>
 <body data-role="student">
 
@@ -30,10 +30,16 @@
 <main id="reader" hidden><div id="optionsHome" hidden><section id="options"><div class="line"><div><small id="hello"></small><h1 id="title"></h1></div><b id="remaining"></b></div>
 <div class="track"><i id="progress"></i></div><div id="empty" hidden></div>
 <div class="pageActions"><button id="musPrev">→ السابق</button><span id="sheetNumber"></span><button id="musNext">التالي ←</button></div>
+<div class="indexActions"><button id="indexOpen">فهرس المصحف</button><button id="resumeVerse">آخر موضع</button></div>
+<details id="offlineBox"><summary>المصحف دون اتصال</summary>
+<p>ينزّل النص الكامل ومحرّك التسميع، ويحفظ خطتك وسجلّك على هذا الجهاز لمدة تصل إلى سبعة أيام من آخر اتصال. استخدم جهازك الخاص. يزيل تسجيل الخروج نسخة الحساب.</p>
+<button id="download" class="wide">تنزيل المصحف والمحرّك</button>
+<button id="downloadPrint" class="wide" hidden>تنزيل رسم الصفحات والخطوط أيضًا</button>
+<p id="downloadState" role="status"></p></details>
 <div class="accountActions"><button id="appearance"></button><button id="signOut">تسجيل الخروج</button></div>
 </section></div>
 <section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
-        <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
+        <progress id="dailyLine" aria-label="إنجاز ورد اليوم" max="1" value="0"></progress><div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
         <span hidden id="musSave"></span>
         <span hidden id="musCountAlert">٠</span><span hidden id="musCountError">٠</span>
         <span hidden id="musGrade">د ١٠٠</span>
@@ -83,10 +89,10 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=28"></script>
-<script src="mushaf-index.js?v=27"></script>
-<script src="schedule.js?v=27"></script><script src="common.js?v=27"></script><script src="quran-match.js?v=27"></script>
-<script src="live-audio.js?v=27"></script>
-<script src="mushaf-view.js?v=27"></script>
-<script src="app.js?v=28"></script>
+<script src="quran-helpers.js?v=31"></script>
+<script src="mushaf-index.js?v=31"></script>
+<script src="schedule.js?v=31"></script><script src="common.js?v=31"></script><script src="quran-match.js?v=31"></script>
+<script src="live-audio.js?v=31"></script>
+<script src="mushaf-view.js?v=31"></script>
+<script src="reader-tools.js?v=31"></script><script src="offline.js?v=31"></script><script src="app.js?v=31"></script>
 </body></html>

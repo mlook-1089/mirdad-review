@@ -88,7 +88,7 @@ module.exports=async function handler(req,res){
       if(b.action==='record'){
         check(!teacher && me.id===b.id);
         const day=b.date;
-        check([date,S.shift(date,-1)].includes(day)&&day>=me.plans[0].start,'انتهت مهلة حفظ الورد.',400);
+        check(Array.from({length:b.offline===true?8:2},(_,i)=>S.shift(date,-i)).includes(day)&&day>=me.plans[0].start,'انتهت مهلة حفظ الورد.',400);
         const plan=me.plans.findLast(p=>p.start<=day);
         check(plan.id===b.plan&&S.assignment(plan,day).some(v=>v.page===b.page),'تغيّر الورد. حدّث الصفحة.',409);
         check(['complete','incomplete','unverified','wrong'].includes(b.status)&&Number.isInteger(b.pct)&&b.pct>=0&&b.pct<=100&&(b.status!=='complete'||b.pct===100));

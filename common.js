@@ -79,19 +79,32 @@ async function api(action,fields={}){
   const res=await fetch('/api/portal',{method:'POST',headers:{'Content-Type':'application/json','X-Mirdad':'1'},body:JSON.stringify({action,role,...fields}),signal:AbortSignal.timeout(15000)});
   const out=await res.json();
   if(!res.ok) throw Object.assign(Error(out.error),{status:res.status});
-  if(out.students){students=out.students;date=out.date}
+  if(out.students){
+    students=out.students;date=out.date;
+    if(role==='student'){
+      try{
+        if(localStorage.getItem(offlineEnabled)!==students[0].id)forgetStudent();
+        mergeQueued();rememberStudent();
+      }catch{}
+    }
+  }
   return out;
 }
 function failure(e){return e.status?e.message:'تعذّر الاتصال بالمنصة. تحقّق من الشبكة وأعد المحاولة.'}
 async function enter(code){
   $('login').querySelector('.primary').disabled=true;
   try{
-    await api(code?'login':'load',code?{code}:{});
+    try{await api(code?'login':'load',code?{code}:{})}
+    catch(err){
+      if(role!=='student'||code||err.status||!resumeOffline())throw err;
+      mergeQueued();
+    }
     $('gate').hidden=true;
     $('code').value='';
     $('exit').hidden=false;
     render();
   }catch(e){
+    if(role==='student'&&e.status===401)forgetStudent();
     document.body.classList.remove('immersive','controls');
     $('gate').hidden=false;
     $(role==='teacher'?'desk':'reader').hidden=$('exit').hidden=$('history').hidden=true;
@@ -111,7 +124,7 @@ $('reveal').onclick=()=>{
 };
 $('exit').onclick=async()=>{
   if(role==='student'&&(busy||recording||$('recordBtn').disabled)) return toast('أنهِ التسجيل أولًا.');
-  try{await api('logout');location.reload()}catch(e){toast(failure(e),'bad')}
+  try{await api('logout');if(role==='student')forgetStudent();location.reload()}catch(e){toast(failure(e),'bad')}
 };
 function rows(s){
   const out=[];

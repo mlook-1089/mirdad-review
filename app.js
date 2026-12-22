@@ -26,7 +26,7 @@ function confetti() {
 function ensureWorker() {
   if (!window.Worker) throw Error('المتصفح لا يدعم تشغيل محرك التحليل.');
   if (asrWorker) return asrWorker;
-  const worker = new Worker('asr-worker.js?v=5');
+  const worker = new Worker('asr-worker.js?v=31');
   asrWorker = worker;
   worker.onmessage = e => {
     if (worker !== asrWorker) return;
@@ -38,7 +38,7 @@ function ensureWorker() {
     if (msg.type?.startsWith('live-')) {
       const st = liveState; if (!st || st.id !== msg.id || st.done) return;
       if (msg.type === 'live-ready') { st.ready = true; hideInit(); setLiveBadge('مباشر', 'ok'); return; }
-      if (msg.type === 'live-update') { st.latest = msg; if (!st.finalizing) renderLive(st, msg); return; }
+      if (msg.type === 'live-update') { st.latest = msg; if (!st.finalizing) followPages(st,msg); return; }
       if (msg.type === 'live-result') { st.latest = msg; settleLive(st, msg); return; }
       if (msg.type === 'live-error') { settleLive(st, { error: msg.message || 'تعذر التحليل.' }); return; }
     }
@@ -60,6 +60,37 @@ function setLiveBadge(label, kind = '') {
   const el = $('liveBadge'); el.textContent = label; el.className = 'u-pill' + (kind ? ' ' + kind : '');
 }
 
+function followPages(st,msg,final=false){
+  if(msg?.error||!msg?.text)return msg;
+  const words=QuranMatch.words(msg.text);
+  const remaining={...msg,text:words.slice(st.offset).join(' ')};
+  while(remaining.text&&position>=0&&position+1<assignment.pages.length){
+    const split=QuranMatch.splitPage(st.planFull,remaining);
+    if(!split)break;
+    const finished=st.plan;
+    const row={student:currentStudentId,status:split.result.status,result:split.result};
+    st.writes=st.writes.then(async()=>{
+      if(await saveResult(row,finished)){
+        assignment=S.status(students[0],date);
+        showDailyRange();
+        $('remaining').textContent=toAr(assignment.done)+' / '+toAr(assignment.pages.length);
+        $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
+      }
+    }).catch(()=>toast('تعذّر حفظ الوجه. راجع السجل.','bad'));
+    st.offset+=split.consumed;
+    remaining.text=split.rest;
+    const next=assignment.pages[position+1];
+    prepare(next.page);
+    rail.scrollTo({left:-(next.page-1)*rail.clientWidth,behavior:'instant'});
+    displayPage(next.page);
+    st.plan=active;
+    st.planFull=QuranHelpers.materializePlan(active);
+    savePlace(active.start);
+    if(row.status==='incomplete')toast('انتقلت للوجه التالي. بقي نقص في الوجه السابق.');
+  }
+  if(!final)renderLive(st,remaining);
+  return remaining;
+}
 function renderLive(st, msg = null) {
   $('livePanel').hidden = false;
   const plan = st.planFull;
@@ -99,6 +130,8 @@ function renderLive(st, msg = null) {
     if (firstUnmatched >= 0 && items.slice(0, firstUnmatched).some(v => v.status === 'matched')) {
       highlighted[firstUnmatched] = 'current';
     }
+    const last=items.findLastIndex(item=>item.status==='matched'||item.status==='partial');
+    if(last>=0)savePlace(plan.coords[last]);
     updateMushafHighlight(highlighted);
   }
 }
@@ -151,12 +184,14 @@ function prepare(p){
   const foot=document.createElement('small');
   foot.className='folio';foot.textContent=toAr(p);
   sheet.append(body,exact,foot);
+  decoratePage(body,p);
   MushafView.renderPage(exact,p).then(()=>{
     if(!exact.isConnected||!exact.querySelector('.ms-seg'))return;
     if(p===pageNumber){
       MushafView.applyHighlights(exact,mushafState.highlights);
       exact.id='mushafStage';
     }
+    decoratePage(exact,p);
     exact.classList.remove('preparing');
     exact.removeAttribute('aria-hidden');
     body.remove();
@@ -174,7 +209,8 @@ function displayPage(p){
     sheets[n-1].replaceChildren();readyPages.delete(n);
   }
   sheets[p-1].querySelector('.mushaf-stage:not(.preparing)').id='mushafStage';
-  if(previous&&previous!==p)document.body.classList.remove('controls');
+  if(previous&&previous!==p&&!recording)document.body.classList.remove('controls');
+  if(previous!==p)savePlace(assignment.pages.find(v=>v.page===p)?.start||bookPages[p-1].start);
   position=assignment.pages.findIndex(v=>v.page===p);
   const v=assignment.pages[position];
   active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
@@ -182,7 +218,7 @@ function displayPage(p){
   $('restLabel').hidden=!!assignment.pages.length;
   $('recordBtn').hidden=!active;
   $('backToPlan').hidden=!!active||!assignment.pages.length;
-  $('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
+  if(!recording)$('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
   $('musPrev').disabled=p===1;
   $('musNext').disabled=p===604;
   $('currentResult').hidden=true;
@@ -228,7 +264,15 @@ function toggleControls(){
   }
   armDismiss();
 }
-rail.onclick=toggleControls;
+rail.onclick=e=>{
+  const word=e.target.closest('.ms-seg');
+  if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
+  toggleControls();
+};
+$('indexOpen').onclick=openIndex;
+$('resumeVerse').onclick=()=>{const v=readPlace();if(v)jump(v)};
+$('download').onclick=downloadReader;
+$('downloadPrint').onclick=downloadPrint;
 const dock=document.querySelector('.dock');
 dock.addEventListener('pointerenter',()=>clearTimeout(idleTimer));
 dock.addEventListener('pointerleave',armDismiss);
@@ -236,6 +280,12 @@ $('more').onclick=()=>{
   if(locked())return;
   clearTimeout(idleTimer);
   const options=$('options');
+  const place=readPlace();
+  $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
+  $('resumeVerse').disabled=!place;
+  if(localStorage.getItem(offlineEnabled)===currentStudentId&&!downloading){
+    $('download').textContent='تحديث التنزيل';$('downloadPrint').hidden=false;
+  }
   openModal('وردي', '',()=>{
     $('optionsHome').append(options);
     armDismiss();
@@ -276,7 +326,7 @@ function startLiveRecognition(plan) {
   const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
   let resolve; const promise = new Promise(r => resolve = r);
   const planFull = QuranHelpers.materializePlan(plan);
-  const st = { id, plan, planFull, promise, resolve, done: false, ready: false, latest: null, accepting: false, finalizing: false, resampler: null, capture: 'none', flushResolve: null };
+  const st = { id, plan, planFull, offset:0, writes:Promise.resolve(), promise, resolve, done: false, ready: false, latest: null, accepting: false, finalizing: false, resampler: null, capture: 'none', flushResolve: null };
   liveState = st;
   updateInitBar('تهيئة محرك المطابقة…');
   setLiveBadge('تهيئة', '');
@@ -304,7 +354,7 @@ async function startCapture(st, mediaStream) {
     if (audioCtx.audioWorklet && window.AudioWorkletNode) {
       try {
         await Promise.race([
-          audioCtx.audioWorklet.addModule('capture-worklet.js?v=5'),
+          audioCtx.audioWorklet.addModule('capture-worklet.js?v=31'),
           new Promise((_, reject) => setTimeout(() => reject(Error('worklet timeout')), 5000))
         ]);
         liveCapture = new AudioWorkletNode(audioCtx, 'mirdad-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
@@ -405,6 +455,8 @@ async function finalize(liveData, plan, studentId, duration) {
       r.result.items.forEach((item,i) => { const v=planFull.coords[i];
         final[v.s + ':' + v.a] = item.status;
       });
+      const last=r.result.items.findLastIndex(v=>v.status==='matched'||v.status==='partial');
+      if(last>=0&&liveData.confidence>=.72)savePlace(planFull.coords[last]);
       mushafState.highlights = final;
       MushafView.applyHighlights($('mushafStage'), final);
     }
@@ -418,7 +470,7 @@ async function finalize(liveData, plan, studentId, duration) {
       r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
       r.status === 'wrong' ? 'المقدار لا يطابق الورد المطلوب.' :
       'تعذر التحقق — أعد التسميع في مكان هادئ.';
-    if(saved) toast(msg, r.status === 'complete' ? 'ok' : 'info', 4500);
+    if(saved&&!assignment.results[plan.page]?.queued) toast(msg, r.status === 'complete' ? 'ok' : 'info', 4500);
     if (r.status === 'complete') confetti();
   } catch (e) { toast('تعذر حفظ النتيجة محليًا.', 'bad'); }
   busy = false;
@@ -478,6 +530,7 @@ $('recordBtn').onclick = async () => {
 
   rail.classList.add('fixed');
   $('currentResult').hidden = true;
+  highlightPlace($('mushafStage'),null);
   // Fresh mushaf for this attempt — clear highlights and start with every verse hidden.
   // كل آية تنكشف لحظة يسمّعها الطالب؛ قبلها تبقى ضبابية.
   mushafState.highlights = {};
@@ -517,8 +570,15 @@ $('recordBtn').onclick = async () => {
       $('livePanel').hidden = true;
       hideInit();
       if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; return; }
+      liveData=followPages(st,liveData,true);
+      await st.writes;
       $('recordBtn').disabled = false;
-      await finalize(liveData, target.plan, target.student, duration);
+      if(st.offset&&(!liveData?.text||(!QuranMatch.align(st.planFull,liveData.text).matched&&QuranMatch.words(liveData.text).length<3))){
+        setMicIdle();
+        toast('انتهى التسجيل. راجع تقدّمك في السجل.');
+        return;
+      }
+      await finalize(liveData, st.plan, target.student, duration);
     };
 
     st = startLiveRecognition(target.plan);
@@ -531,7 +591,7 @@ $('recordBtn').onclick = async () => {
     timer = setInterval(() => {
       const sec = (Date.now() - start) / 1000;
       $('timer').textContent = fmt(sec);
-      if (sec >= 1200 && recorder.state === 'recording') recorder.stop(); // 20m cap
+      if (sec >= 600 && recorder.state === 'recording') recorder.stop(); // Match the worker limit.
     }, 250);
 
     if (analyser) {
@@ -563,6 +623,7 @@ function stopVisual() {
 let position=0,currentStudentId,active,assignment;
 const current=()=>({plan:active});
 function showDailyRange(){
+  progressLine();
   const {pages,todo}=assignment;
   const state=todo.length?'ورد اليوم':'أتممت ورد اليوم';
   $('title').textContent=pages.length?state+' · '+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
@@ -585,7 +646,13 @@ function render(){
     while(!S.status(s,d).pages.length)d=S.shift(d,1);
     $('empty').textContent='الورد القادم · '+pretty(d)+' · '+ranges(S.status(s,d).pages);
   }
-  goToPage((todo[0]||pages[0]||S.cycle(s.plans.at(-1))[0]).page);
+  const place=readPlace();
+  const restore=place&&place.plan===s.plans.findLast(p=>p.start<=date)?.id;
+  for(const n of readyPages)sheets[n-1].replaceChildren();
+  readyPages.clear();
+  if(restore)jump(place);
+  else goToPage((todo[0]||pages[0]||S.cycle(s.plans.at(-1))[0]).page);
+  if(localStorage.getItem(offlineEnabled)===s.id)$('downloadPrint').hidden=false;
   retryPending();
 }
 const pendingKey=()=> 'mirdad-pending-'+currentStudentId;
@@ -595,14 +662,16 @@ async function saveResult(r,plan){
   catch(e){
     if(e.status && e.status!==409 && e.status<500 && e.status!==401){toast(failure(e),'bad');return false}
     const key=pendingKey();
+    body.offline=true;
     localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)||'[]'),body]));
+    mergeQueued();
     toast('حُفظت المحاولة على جهازك. سنعيد إرسالها عند الاتصال أو فتح الورد.','info',6500);
-    return false;
+    return true;
   }
 }
 let sending=false;
 async function retryPending(){
-  if(!currentStudentId||sending||locked())return;
+  if(!navigator.onLine||!currentStudentId||sending||locked()||$('reader').hidden)return;
   const key=pendingKey();
   const pending=JSON.parse(localStorage.getItem(key)||'[]');
   if(!pending.length)return;
@@ -610,10 +679,10 @@ async function retryPending(){
   try{
     for(const item of pending){
       try{await api('record',item)}
-      catch(e){if(e.status!==400)throw e;toast(failure(e),'bad')}
+      catch(e){if(e.status!==400&&!(e.status===409&&e.message.includes('تغيّر الورد')))throw e;toast(failure(e),'bad')}
       localStorage.setItem(key,JSON.stringify(JSON.parse(localStorage.getItem(key)).slice(1)));
     }
-    if(!locked())render();
+    if(!locked()){await api('load');render()}
   }catch(e){toast(failure(e),'bad')}finally{sending=false}
 }
 window.addEventListener('online',retryPending);
