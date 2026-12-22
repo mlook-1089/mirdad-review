@@ -1,0 +1,82 @@
+/* Student dialogs share the paper, cut corners and dashed rules of the surah heading. */
+#modalWrap{
+ --mus-paper:#fbf6e9;--mus-ink:#362817;--frame:#6b4a2b;--gold:#8a6538;
+ --fine:#dbcaac;--wash:#f4ebd8;--muted:#705c42;--alert:#913d2f;
+ --edge:14px;--octagon:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge));
+ --ink:var(--mus-ink);--ink2:var(--muted);--card:var(--mus-paper);--card2:var(--wash);
+ --brand-ink:var(--frame);--brand:var(--frame);--brand-soft:var(--wash);--line:var(--fine);
+ align-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+}
+html.dark #modalWrap{
+ --mus-paper:#10201b;--mus-ink:#e8e2ce;--frame:#c9a46b;--gold:#d9b98c;
+ --fine:#515343;--wash:#1c3329;--muted:#cfbea0;--alert:#f1a38c
+}
+#modalBg{background:rgba(28,21,11,.48)}
+#modalWrap #modalSheet{
+ max-width:474px;max-height:calc(100dvh - 34px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+ border-radius:0;background:var(--frame);clip-path:var(--octagon);padding:1.5px;
+ color:var(--mus-ink);isolation:isolate
+}
+#modalSheet:before{content:"";position:absolute;inset:1.5px;--edge:13px;clip-path:var(--octagon);background:var(--mus-paper);z-index:-1}
+#modalWrap #modalSheet .modal-head{
+ display:block;flex:none;margin:12px 12px 0;padding:1.5px;border:0;background:var(--frame);
+ font-size:17px;--c:10px
+}
+#modalSheet .modal-head .in{height:auto}
+#modalSheet .modal-head .row{
+ display:grid;grid-template-columns:42px 1fr 42px;height:auto;gap:2px;padding:0 5px;
+ border-color:color-mix(in srgb,var(--frame) 62%,transparent);text-align:center
+}
+#modalTitle{color:var(--gold);font-size:18px;white-space:normal;line-height:1.45}
+#modalSheet .rosette{width:26px;height:26px;justify-self:center;color:var(--gold)}
+#modalClose{width:42px;height:42px;min-height:42px;padding:0;background:none;color:var(--frame);border:0}
+#modalSheet #modalBody{min-height:0;padding:16px 24px 20px;scrollbar-width:thin;scrollbar-color:var(--fine) transparent;overscroll-behavior:contain}
+#modalSheet #modalBody button{
+ background:transparent;border:1px solid var(--fine);color:var(--frame);border-radius:4px;
+ white-space:normal;min-width:0;min-height:44px;font-size:14px;padding:7px 10px
+}
+#modalSheet #modalBody button:hover,#modalClose:hover{background:var(--wash)}
+#modalSheet #modalBody button:is(.primary,[aria-pressed=true]){background:var(--frame);color:var(--mus-paper)}
+#modalSheet :is(button,summary,input):focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#modalSheet #options{gap:14px}
+.wardRange,.journal{text-align:center}
+#modalBody :is(.wardRange,.journal)>small{color:var(--muted);display:block;font-size:13px;overflow-wrap:anywhere}
+#modalBody #options #title,#modalBody .journal h2{color:var(--mus-ink);font-size:18px;font-weight:700;margin:4px 0 0;line-height:1.75}
+.wardMeter{display:flex;gap:12px;align-items:center;margin-top:8px}
+.wardMeter:has(#remaining:empty){display:none}
+#modalBody #remaining{direction:rtl;white-space:nowrap;color:var(--gold);font-size:13px}
+#modalBody #options .track,#modalBody .journal .track{height:4px;flex:1;margin:0;background:var(--fine)}
+#modalBody .journal .track{margin:12px 0}
+#modalBody .track i{background:var(--gold)}
+#modalBody #options #empty{color:var(--muted);text-align:center;padding:0}
+#modalBody .pageActions{padding:4px 0;border-block:1px solid var(--fine)}
+#modalBody #options .pageActions button,#modalBody #options .accountActions button{border:0;padding-inline:6px}
+#sheetNumber{color:var(--mus-ink);font-size:16px;font-weight:600}
+#modalBody .indexActions,#modalBody .accountActions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#modalBody #options .indexActions button{background:var(--wash)}
+#modalBody #options .accountActions{gap:0;border-top:1px dashed var(--fine);padding-top:6px}
+#modalBody #options #signOut{color:var(--alert)}
+#modalBody #options #offlineBox{text-align:center;border:none;padding:0}
+#downloadState{color:var(--gold);font-size:13px}
+#offlineBox small{color:var(--muted);line-height:1.6}
+#modalBody .tally{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0 10px;color:var(--muted);font-size:13px}
+.tally>div+div{border-inline-start:1px solid var(--fine)}
+.tally b{display:block;color:var(--frame);font-size:22px;line-height:1.25;margin-bottom:3px}
+#modalBody .journal .note{font-size:13px;line-height:1.7;color:var(--muted);margin:4px 0 14px}
+#modalSheet #modalBody .journal details{border:none;border-top:1px dashed var(--fine);border-radius:0;padding:0;margin:0;background:transparent;text-align:start}
+.journal summary{gap:9px;padding:12px 0;font-size:15px}
+.journal summary:before{content:"";width:8px;height:8px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg);margin:0 4px}
+.journal details[open] summary:before{transform:rotate(-45deg)}
+.journal summary span{font-weight:600}
+.journal summary small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+#modalBody .journal .tag{color:var(--frame);background:var(--wash);border-radius:3px;font-size:13px;padding:3px 10px}
+#modalBody .journal .tag.missed{color:var(--alert)}
+#modalSheet #modalBody .record{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--fine);color:var(--mus-ink)}
+.record small{color:var(--muted);font-size:13px;flex:none}
+#modalSheet #indexRows button{border:none;border-bottom:1px solid var(--fine);border-radius:0}
+@media(max-width:390px),(max-height:600px){
+ #modalSheet #modalBody{padding:12px 15px}
+ #modalSheet #options{gap:10px}
+ #modalBody #options #title,#modalBody .journal h2{font-size:16px}
+ #modalSheet #modalBody button{font-size:13px;padding:6px}
+}

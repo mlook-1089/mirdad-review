@@ -73,7 +73,7 @@ function followPages(st,msg,final=false){
       if(await saveResult(row,finished)){
         assignment=S.status(students[0],date);
         showDailyRange();
-        $('remaining').textContent=toAr(assignment.done)+' / '+toAr(assignment.pages.length);
+        $('remaining').textContent=toAr(assignment.done)+' من '+toAr(assignment.pages.length);
         $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
       }
     }).catch(()=>toast('تعذّر حفظ الوجه. راجع السجل.','bad'));
@@ -621,8 +621,8 @@ const current=()=>({plan:active});
 function showDailyRange(){
   progressLine();
   const {pages,todo}=assignment;
-  const state=todo.length?'ورد اليوم':'أتممت ورد اليوم';
-  $('title').textContent=pages.length?state+' · '+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
+  const state=todo.length?'':'أتممت ورد اليوم · ';
+  $('title').textContent=pages.length?state+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
 }
 function render(){
   const s=students[0];
@@ -634,7 +634,7 @@ function render(){
   showDailyRange();
   const {pages,todo,done}=assignment;
   $('progress').style.width=100*done/(pages.length||1)+'%';
-  $('remaining').textContent=pages.length?toAr(done)+' / '+toAr(pages.length):'';
+  $('remaining').textContent=pages.length?toAr(done)+' من '+toAr(pages.length):'';
   document.body.classList.add('immersive');
   $('empty').hidden=!!pages.length;
   if(!s.plans.length){
@@ -686,7 +686,7 @@ async function retryPending(){
 window.addEventListener('online',retryPending);
 function afterResult(r){
   assignment=S.status(students[0],date);
-  $('remaining').textContent=toAr(assignment.done)+' / '+toAr(assignment.pages.length);
+  $('remaining').textContent=toAr(assignment.done)+' من '+toAr(assignment.pages.length);
   $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
   showDailyRange();
   if(assignment.todo.length && r.status==='complete'){

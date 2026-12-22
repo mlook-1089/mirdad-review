@@ -150,6 +150,22 @@ function historyFor(s){
   const all=rows(s);
   const n=state=>toAr(all.filter(r=>r.state===state).length);
   const total=all.reduce((a,r)=>a+r.pages.length,0),done=all.reduce((a,r)=>a+r.done,0);
+  if(role==='student'){
+    openModal('سجل المراجعة',`
+      <section class="journal">
+        <small>${esc(s.name)}</small>
+        <h2>الأوجه المُراجَعة · ${toAr(done)} من ${toAr(total)}</h2>
+        <div class="track"><i style="width:${100*done/(total||1)}%"></i></div>
+        <div class="tally">${['complete','partial','missed'].map(k=>'<div><b>'+n(k)+'</b>'+states[k]+'</div>').join('')}</div>
+        <p class="note">يُحسب التفريط إذا انقضى يوم المراجعة بلا محاولة مسجّلة.</p>
+        ${all.map(r=>`<details><summary><span>${pretty(r.d)}<small>${toAr(r.done)} من ${toAr(r.pages.length)}</small></span>${badge(r.state)}</summary>
+        ${r.pages.map(v=>{
+          const a=r.results[v.page];
+          return '<p class="record"><span>ص '+toAr(v.page)+' · '+esc(label(v))+'</span><small>'+(a?esc(labels[a.status])+' '+toAr(a.pct)+'٪':'لم يُسمّع')+'</small></p>';
+        }).join('')}</details>`).join('')||'<p class="note">لم يحن أول ورد بعد.</p>'}
+      </section>`);
+    return;
+  }
   openModal('سجل المراجعة · '+s.name,`
   <div class="summary"><b>التقدّم · ${toAr(done)} من ${toAr(total)} وجهًا</b>
   <div class="track"><i style="width:${100*done/(total||1)}%"></i></div>

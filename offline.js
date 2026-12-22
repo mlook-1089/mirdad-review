@@ -86,7 +86,7 @@ function startOfflineDownload(){
         navigator.serviceWorker.addEventListener('controllerchange',ready,{once:true});
       });
     }
-    const shell=await caches.open('mirdad-app-v42');
+    const shell=await caches.open('mirdad-app-v43');
     const files=['/','/manifest.json','/quran-engine.js?v=3','/asr-worker.js?v=31','/capture-worklet.js?v=31',
       ...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
     for(const file of files)if(!(await shell.match(file)))await shell.put(file,await get(file));
