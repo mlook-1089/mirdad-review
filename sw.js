@@ -2,8 +2,8 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v32';
-const RUNTIME = 'mirdad-rt-v31';
+const APP = 'mirdad-app-v35';
+const RUNTIME = 'mirdad-rt-v35';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
@@ -59,6 +59,12 @@ self.addEventListener('fetch', e => {
     return;
   }
 
+  // Admin and teacher pages: always network, never cached — avoids stale shells.
+  const isAdminArea = url.origin === self.location.origin &&
+    (url.pathname.startsWith('/admin') || url.pathname.startsWith('/teacher') ||
+     url.pathname === '/admin.html' || url.pathname === '/teacher.html' ||
+     url.pathname === '/admin.js' || url.pathname === '/teacher.js' || url.pathname === '/xlsx.js');
+  if (isAdminArea) { e.respondWith(fetch(req)); return; }
   if (url.origin === self.location.origin && req.mode==='navigate') {
     e.respondWith(fetch(req).catch(()=>cacheFirst(req)));return;
   }

@@ -2,21 +2,21 @@ delete process.env.DATABASE_URL; delete process.env.VERCEL;
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const handler=require('../api/portal'), S=require('../schedule');
-const date=S.today(),plan={parts:[1,30],days:[0,1,2,3,4,5,6],count:2,start:date};
+const date=S.today(),plan={hizbs:[1,60],days:[0,1,2,3,4,5,6],count:2,start:date};
 test('604 pages, every verse exactly once',()=>{
- const pages=S.cycle({parts:Array.from({length:30},(_,i)=>i+1)});
+ const pages=S.cycle({hizbs:Array.from({length:60},(_,i)=>i+1)});
  assert.equal(pages.length,604);
  const keys=Object.keys(global.MUSHAF_INDEX);
  const pos=v=>keys.indexOf(v.s+':'+v.a);
  let index=0;
- for(const part of S.parts) for(const v of part){
+ for(const hz of S.hizbs) for(const v of hz){
    assert.equal(pos(v.start),index);index=pos(v.end)+1;
  }
  assert.equal(index,6236);
- assert.equal(S.parts[3][0].start.a,93);
+ assert.equal(S.hizbs[6][0].start.a,93);
 });
 test('non-contiguous selections, rest days, short final day and restart',()=>{
- const p={...plan,start:'2026-12-20',days:[0,2],count:20};
+ const p={...plan,hizbs:[1,2,59,60],start:'2026-12-20',days:[0,2],count:20};
  assert.equal(S.assignment(p,'2026-12-21').length,0);
  assert.deepEqual(S.assignment(p,'2026-12-22').slice(0,2).map(v=>v.page),[21,582]);
  assert.equal(S.assignment(p,'2026-12-27').length,4);

@@ -7,7 +7,7 @@ require('../mushaf-index');
 const S=require('../schedule');
 test('daily range keeps both endpoints after partial and full completion',()=>{
   const date='2026-12-22';
-  const s={plans:[{start:date,parts:[26],days:[2],count:20}],log:{[date]:{}}};
+  const s={plans:[{start:date,hizbs:[51,52],days:[2],count:20}],log:{[date]:{}}};
   const label=()=>QuranHelpers.dailyRange(S.status(s,date).pages);
   const expected='من الأحقاف ١ إلى الذاريات ٣٠';
   assert.equal(label(),expected);
@@ -17,7 +17,7 @@ test('daily range keeps both endpoints after partial and full completion',()=>{
   }
   assert.equal(S.status(s,date).todo.length,0);
 });
-test('disjoint parts are labeled separately',()=>{
-  const pages=[S.parts[0].at(-1),S.parts[29][0]];
+test('disjoint hizbs are labeled separately',()=>{
+  const pages=[S.hizbs[1].at(-1),S.hizbs[58][0]];
   assert.match(QuranHelpers.dailyRange(pages),/، ثم من النبإ ١/);
 });

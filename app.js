@@ -155,7 +155,7 @@ function stopMushafTimer() {
 }
 
 // Keep the whole book in reading order, with a moving window of rendered pages.
-const bookPages=S.cycle({parts:Array.from({length:30},(_,i)=>i+1)});
+const bookPages=S.cycle({hizbs:Array.from({length:60},(_,i)=>i+1)});
 const rail=$('mushafRail');
 const sheets=bookPages.map(v=>{
   const el=document.createElement('section');

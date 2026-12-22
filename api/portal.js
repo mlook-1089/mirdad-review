@@ -12,7 +12,7 @@ const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)));
 function check(ok,message='لا تملك صلاحية هذا الإجراء.',code=403){
   if(!ok)throw Object.assign(Error(message),{http:code});
 }
-const empty=()=>({students:[]});
+const empty=()=>({students:[],classes:[]});
 async function read(filter,body,conn){
   if(!process.env.VERCEL&&!process.env.DATABASE_URL&&process.env.MIRDAD_DB){
     const path=process.env.MIRDAD_DB;
@@ -70,6 +70,7 @@ module.exports=async function handler(req,res){
     const filter=teacher?{}:b.action==='login'?{secret:digest(input)}:{id:uid};
     const {data,save}=await read(filter,b,conn);
     const {students}=data;
+    const classList=data.classes||(data.classes=[]);
     let me;
     if(b.action==='login'){
       const code=String(b.code||'').trim();
@@ -96,20 +97,119 @@ module.exports=async function handler(req,res){
         const prev=row[b.page];
         if(!prev||prev.status!=='complete'&&(b.status==='complete'||b.pct>=prev.pct))
           row[b.page]={status:b.status,pct:b.pct,at:Date.now()};
+      }else if(b.action==='classCreate'){
+        check(teacher);
+        const name=String(b.name||'').trim();
+        check(name&&name.length<=60,'اسم الحلقة إلزامي.',400);
+        check(!classList.some(c=>c.name===name),'يوجد حلقة بهذا الاسم.',409);
+        classList.push({id:random(),name});
+      }else if(b.action==='classRename'){
+        check(teacher);
+        const c=classList.find(v=>v.id===b.classId);
+        check(c,'الحلقة غير موجودة.',404);
+        const name=String(b.name||'').trim();
+        check(name&&name.length<=60,'اسم الحلقة إلزامي.',400);
+        check(!classList.some(x=>x.id!==c.id&&x.name===name),'يوجد حلقة بهذا الاسم.',409);
+        c.name=name;
+      }else if(b.action==='classDelete'){
+        check(teacher);
+        const idx=classList.findIndex(v=>v.id===b.classId);
+        check(idx>=0,'الحلقة غير موجودة.',404);
+        for(const s of students)if(s.classId===classList[idx].id)s.classId=null;
+        classList.splice(idx,1);
+      }else if(b.action==='moveStudent'){
+        check(teacher);
+        const s=students.find(v=>v.id===b.id);
+        check(s,'لم نجد الطالب.',404);
+        const target=b.classId||null;
+        check(!target||classList.some(c=>c.id===target),'الحلقة غير موجودة.',404);
+        s.classId=target;
+      }else if(b.action==='delete'){
+        check(teacher);
+        const idx=students.findIndex(v=>v.id===b.id);
+        check(idx>=0,'لم نجد الطالب.',404);
+        students.splice(idx,1);
+      }else if(b.action==='importRoster'){
+        check(teacher);
+        const rows=Array.isArray(b.rows)?b.rows:[];
+        check(rows.length<=500,'الحد الأقصى ٥٠٠ صفًا في المرة.',400);
+        const existingNames=new Map(classList.map(c=>[c.name,c.id]));
+        const newClasses=[];
+        const newStudents=[];
+        const summary={added:0,createdClasses:0,duplicates:0,errors:[]};
+        const seenCodes=new Set(students.map(s=>s.secret));
+        for(let i=0;i<rows.length;i++){
+          const r=rows[i]||{};
+          const name=String(r.name||'').trim();
+          const className=String(r.className||'').trim();
+          if(!name||!className||name.length>60||className.length>60){
+            summary.errors.push({row:i+1,reason:'الاسم أو الحلقة مفقود/طويل'});continue;
+          }
+          let hizbsMem=null;
+          if(Array.isArray(r.hizbsMemorized)){
+            hizbsMem=r.hizbsMemorized.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=60);
+            if(hizbsMem.length!==r.hizbsMemorized.length){
+              summary.errors.push({row:i+1,reason:'قائمة الأحزاب تحوي قيمًا خارج ١–٦٠'});continue;
+            }
+            hizbsMem=Array.from(new Set(hizbsMem)).sort((a,b)=>a-b);
+            if(!hizbsMem.length)hizbsMem=null;
+          }
+          let classId=existingNames.get(className);
+          if(!classId){
+            classId=random();
+            const nc={id:classId,name:className};
+            newClasses.push(nc);classList.push(nc);
+            existingNames.set(className,classId);
+            summary.createdClasses++;
+          }
+          if(students.some(s=>s.name===name&&s.classId===classId)
+            ||newStudents.some(s=>s.name===name&&s.classId===classId)){
+            summary.duplicates++;continue;
+          }
+          let codeAttempts=0,sCode;
+          do{sCode=String(randomInt(10000,100000));codeAttempts++;
+            if(codeAttempts>200){summary.errors.push({row:i+1,reason:'تعذّر توليد رمز.'});sCode=null;break}
+          }while(sCode===pin||seenCodes.has(digest(sCode)));
+          if(!sCode)continue;
+          seenCodes.add(digest(sCode));
+          const ns={
+            id:random(),name,secret:digest(sCode),version:0,revision:0,
+            classId,hizbsMemorized:hizbsMem,log:{},plans:[],_code:sCode
+          };
+          newStudents.push(ns);students.push(ns);
+          summary.added++;
+        }
+        // Keep raw codes only in local variables; never persist.
+        const createdCodes=newStudents.map(s=>({id:s.id,name:s.name,classId:s.classId,code:s._code}));
+        for(const s of newStudents)delete s._code;
+        b._newClasses=newClasses;
+        b._newStudents=newStudents;
+        if(newStudents.length||newClasses.length)await save(data);
+        return send({date,summary,createdCodes,
+          students:students.map(({id,name,plans,log,classId,hizbsMemorized})=>({id,name,plans,log,classId,hizbsMemorized})),
+          classes:classList.map(({id,name})=>({id,name}))
+        });
       }else{
         check(teacher);
         let s=students.find(v=>v.id===b.id);
         if(b.action==='create'){
           s={id:random(),log:{},plans:[],version:0};
+          if(b.classId)s.classId=b.classId;
+          if(Array.isArray(b.hizbsMemorized))s.hizbsMemorized=b.hizbsMemorized;
           students.push(s);
         }else check(s,'لم نجد الطالب.',404);
         if(['create','plan'].includes(b.action)){
           const p=b.plan;
-          check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&S.valid(p)&&p.start>=date&&p.start<=S.shift(date,365)&&p.count<=S.cycle(p).length,'راجع الاسم والأجزاء والمقدار وتاريخ البدء.',400);
+          check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&S.valid(p)&&p.start>=date&&p.start<=S.shift(date,365)&&p.count<=S.cycle(p).length,'راجع الاسم والأحزاب والمقدار وتاريخ البدء.',400);
           check(p.start>date||!s.log[date],'بدأ الطالب مراجعة اليوم. اختر الغد أو يومًا بعده.',409);
           s.name=b.name.trim();
+          if(b.classId!==undefined)s.classId=b.classId||null;
+          if(b.hizbsMemorized!==undefined){
+            const arr=Array.isArray(b.hizbsMemorized)?b.hizbsMemorized.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=60):null;
+            s.hizbsMemorized=arr&&arr.length?Array.from(new Set(arr)).sort((a,b)=>a-b):null;
+          }
           s.plans=s.plans.filter(v=>v.start<=date&&v.start<p.start);
-          s.plans.push({start:p.start,days:p.days,parts:p.parts,count:p.count,id:random()});
+          s.plans.push({start:p.start,days:p.days,hizbs:p.hizbs,count:p.count,id:random()});
         }else check(b.action==='reset');
         if(b.action!=='plan'){
           do{code=String(randomInt(10000,100000))}while(code===pin||students.some(v=>v.secret===digest(code)));
@@ -117,7 +217,9 @@ module.exports=async function handler(req,res){
       }
       await save(data);
     }
-    send({date,code,students:(teacher?students:[me]).map(({id,name,plans,log})=>({id,name,plans,log}))});
+    const studentsOut=(teacher?students:[me]).map(({id,name,plans,log,classId,hizbsMemorized})=>
+      teacher?{id,name,plans,log,classId,hizbsMemorized}:{id,name,plans,log});
+    send({date,code,students:studentsOut,classes:teacher?classList.map(({id,name})=>({id,name})):undefined});
   }catch(e){
     send({error:e.http?e.message:'تعذّر الاتصال بمخزن البيانات. أعد المحاولة.'},e.http||503);
   }finally{if(conn.pool)await conn.pool.end()}

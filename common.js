@@ -25,7 +25,7 @@ $('themeBtn').onclick = () => {
 
 
 const role=document.body.dataset.role;
-let students=[],date='';
+let students=[],classesList=[],date='';
 function updateNet(){ $('netBar').className='net-bar' }
 
 /* ============ Toast عابر ============ */
@@ -81,6 +81,7 @@ async function api(action,fields={}){
   if(!res.ok) throw Object.assign(Error(out.error),{status:res.status});
   if(out.students){
     students=out.students;date=out.date;
+    if(Array.isArray(out.classes))classesList=out.classes;
     if(role==='student'){
       try{
         if(localStorage.getItem(offlineEnabled)!==students[0].id)forgetStudent();
@@ -128,6 +129,7 @@ $('exit').onclick=async()=>{
 };
 function rows(s){
   const out=[];
+  if(!s.plans||!s.plans.length)return out;
   for(let d=date;d>=s.plans[0].start;d=S.shift(d,-1)){
     const row=S.status(s,d);
     if(row.pages.length)out.push({...row,d});

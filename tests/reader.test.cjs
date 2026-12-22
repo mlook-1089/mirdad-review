@@ -7,7 +7,7 @@ require('../quran-helpers');
 require('../mushaf-index');
 const S=require('../schedule');
 const match=require('../quran-match');
-const pages=S.cycle({parts:Array.from({length:30},(_,i)=>i+1)});
+const pages=S.cycle({hizbs:Array.from({length:60},(_,i)=>i+1)});
 const material=p=>QuranHelpers.materializePlan(pages[p-1]);
 test('all index targets are valid, odd hizbs line up with juz starts',()=>{
  const starts=fs.readFileSync(require.resolve('../reader-tools.js'),'utf8').match(/hizbStarts='([^']+)'/)[1].split(' ');
