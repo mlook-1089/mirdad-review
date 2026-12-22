@@ -178,7 +178,6 @@ function displayPage(p){
   position=assignment.pages.findIndex(v=>v.page===p);
   const v=assignment.pages[position];
   active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
-  $('title').textContent=active?(assignment.todo.length?'ورد اليوم · ':'أتممت ورد اليوم · ')+label(v):'صفحة '+toAr(p);
   $('sheetNumber').textContent='ص '+toAr(p);
   $('restLabel').hidden=!!assignment.pages.length;
   $('recordBtn').hidden=!active;
@@ -563,6 +562,11 @@ function stopVisual() {
 
 let position=0,currentStudentId,active,assignment;
 const current=()=>({plan:active});
+function showDailyRange(){
+  const {pages,todo}=assignment;
+  const state=todo.length?'ورد اليوم':'أتممت ورد اليوم';
+  $('title').textContent=pages.length?state+' · '+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
+}
 function render(){
   const s=students[0];
   currentStudentId=s.id;
@@ -570,6 +574,7 @@ function render(){
   $('history').onclick=()=>{if(!locked()){historyFor(students[0]);modalOnClose=armDismiss}};
   $('hello').textContent=s.name+' · '+pretty(date);
   assignment=S.status(s,date);
+  showDailyRange();
   const {pages,todo,done}=assignment;
   $('progress').style.width=100*done/(pages.length||1)+'%';
   $('remaining').textContent=pages.length?toAr(done)+' / '+toAr(pages.length):'';
@@ -616,8 +621,8 @@ function afterResult(r){
   assignment=S.status(students[0],date);
   $('remaining').textContent=toAr(assignment.done)+' / '+toAr(assignment.pages.length);
   $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
-  if(!assignment.todo.length)$('title').textContent='أتممت ورد اليوم';
-  else if(r.status==='complete'){
+  showDailyRange();
+  if(assignment.todo.length && r.status==='complete'){
     const next=document.createElement('button');
     next.className='primary wide';next.textContent='متابعة الورد ←';
     next.onclick=()=>selectPage(assignment.pages.indexOf(assignment.todo[0]));

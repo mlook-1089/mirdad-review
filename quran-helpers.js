@@ -75,5 +75,19 @@
     return { ...plan, coords: (plan.verses || []).map((t, i) => ({ s: 0, a: i + 1, text: t })) };
   }
 
-  root.QuranHelpers = { toArabicNum, surahName, ayahCount, verseText, rangeVerses, rangeVerseCount, rangeLabel, rangeTitle, normalizePlan, materializePlan };
+  // Describe the assigned passages, independent of the open page or completion.
+  function dailyRange(pages) {
+    const groups = [];
+    for (const page of pages) {
+      const last = groups.at(-1);
+      if (last && last.page + 1 === page.page) {
+        last.end = page.end;
+        last.page = page.page;
+      } else groups.push({...page});
+    }
+    const ref = v => surahName(v.s) + ' ' + toArabicNum(v.a);
+    return groups.map(({start,end}) => 'من ' + ref(start) + ' إلى ' + ref(end)).join('، ثم ');
+  }
+
+  root.QuranHelpers = { dailyRange, toArabicNum, surahName, ayahCount, verseText, rangeVerses, rangeVerseCount, rangeLabel, rangeTitle, normalizePlan, materializePlan };
 })(typeof self !== 'undefined' ? self : globalThis);
