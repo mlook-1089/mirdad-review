@@ -245,7 +245,7 @@
       const page = await fetchPage(pageNum);
       container.innerHTML = renderPageHtml(page);
       const textEl = container.querySelector('.mus-text');
-      try { await document.fonts.load(`40px "${qcfFamily(pageNum)}"`); } catch {}
+      await document.fonts.load(`40px "${qcfFamily(pageNum)}"`);
       textEl.classList.add('fitting');
       const fit = await measurePage(textEl, pageNum);
       if (fit) applyFit(textEl, fit);

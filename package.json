@@ -1,0 +1,14 @@
+{
+  "name": "mirdad-review",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node local.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "db:migrate": "node db/migrate.cjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "drizzle-orm": "^0.45.1"
+  }
+}

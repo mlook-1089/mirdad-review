@@ -1,0 +1,7 @@
+.local
+.env*
+tests
+serve.js
+local.cjs
+*.zip
+*.ps1

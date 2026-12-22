@@ -3,7 +3,7 @@
 const norm=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ؤئ]/g,'ء').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^\u0621-\u063A\u0641-\u064A\s]/g,' ').replace(/\s+/g,' ').trim();
 const words=s=>norm(s).split(' ').filter(Boolean);
 const isti=words('أعوذ بالله من الشيطان الرجيم'),bism=words('بسم الله الرحمن الرحيم');
-function removePhrases(raw,plan){let input=words(raw);const same=(a,b,i)=>b.every((w,j)=>a[i+j]===w);if(same(input,isti,0))input=input.slice(isti.length);if(plan.id!=='fatiha'){let t=[];for(let i=0;i<input.length;i++){if(same(input,bism,i)){i+=bism.length-1;continue}t.push(input[i])}input=t}return input}
+function removePhrases(raw,plan){let input=words(raw);const same=(a,b,i)=>b.every((w,j)=>a[i+j]===w);if(same(input,isti,0))input=input.slice(isti.length);if(plan.id!=='fatiha'&&plan.start?.s!==1&&!(plan.start?.s===27&&plan.start.a<=30&&plan.end.a>=30)){let t=[];for(let i=0;i<input.length;i++){if(same(input,bism,i)){i+=bism.length-1;continue}t.push(input[i])}input=t}return input}
 function align(plan,raw){
  const actual=removePhrases(raw,plan),reference=plan.verses.flatMap(words);if(actual.length>5000||reference.length>5000)throw Error('ورد طويل لهذه النسخة');
  const n=reference.length,m=actual.length,dp=Array.from({length:n+1},()=>new Uint16Array(m+1));
