@@ -2,14 +2,14 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v41';
+const APP = 'mirdad-app-v42';
 const RUNTIME = 'mirdad-rt-v35';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html','./ui.css?v=41', './common.js?v=41','./portal.css?v=41','./schedule.js?v=41',
+  './index.html','./ui.css?v=42', './common.js?v=41','./portal.css?v=41','./schedule.js?v=41',
   './style.css?v=31',
-  './app.js?v=41','./offline.js?v=41','./reader-tools.js?v=31',
+  './app.js?v=42','./offline.js?v=42','./reader-tools.js?v=31',
   './asr-worker.js?v=31',
   './quran-data.js',
   './quran-engine.js?v=3',
@@ -76,13 +76,16 @@ self.addEventListener('fetch', e => {
 
 async function cacheFirst(req) {
   const cache = await caches.open(APP);
-  const hit = await cache.match(req, { ignoreSearch: false }) || await cache.match(req, { ignoreSearch: true });
+  const hit = await cache.match(req);
   if (hit) return hit;
   try {
     const res = await fetch(req);
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch (e) {
+    const old = await cache.match(req,{ignoreSearch:true});
+    if(old)return old;
+    if(req.mode!=='navigate')throw e;
     const shell = await cache.match('./index.html');
     if (shell) return shell;
     throw e;
@@ -104,7 +107,7 @@ async function cacheFirstRemote(req, name) {
   if (hit) return hit;
   try {
     const res = await fetch(req);
-    if (res.ok) cache.put(req, res.clone());
+    if (res.ok) await cache.put(req, res.clone()).catch(()=>{});
     return res;
   } catch (e) {
     return new Response('offline', { status: 503 });

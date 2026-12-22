@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css?v=31">
 <link rel="stylesheet" href="portal.css?v=41">
-<link rel="stylesheet" href="ui.css?v=41">
+<link rel="stylesheet" href="ui.css?v=42">
 </head>
 <body data-page="index" data-role="student">
 
@@ -34,11 +34,9 @@
 <div class="track"><i id="progress"></i></div><div id="empty" hidden></div>
 <div class="pageActions"><button id="musPrev">→ السابق</button><span id="sheetNumber"></span><button id="musNext">التالي ←</button></div>
 <div class="indexActions"><button id="indexOpen">فهرس المصحف</button><button id="resumeVerse">آخر موضع</button></div>
-<details id="offlineBox"><summary>المصحف دون اتصال</summary>
-<p>ينزّل النص الكامل ومحرّك التسميع، ويحفظ خطتك وسجلّك على هذا الجهاز لمدة تصل إلى سبعة أيام من آخر اتصال. استخدم جهازك الخاص. يزيل تسجيل الخروج نسخة الحساب.</p>
-<button id="download" class="wide">تنزيل المصحف والمحرّك</button>
-<button id="downloadPrint" class="wide" hidden>تنزيل رسم الصفحات والخطوط أيضًا</button>
-<p id="downloadState" role="status"></p></details>
+<div id="offlineBox"><span id="downloadState">يُحفظ المصحف تلقائيًا على هذا الجهاز.</span>
+<small>تبقى خطتك وسجلّك على الجهاز حتى ٧ أيام من آخر اتصال. يزيل تسجيل الخروج النسخة المحفوظة.</small></div>
+<div hidden aria-hidden="true"><button id="download" hidden></button><button id="downloadPrint" hidden></button></div>
 <div class="accountActions"><button id="appearance"></button><button id="signOut">تسجيل الخروج</button></div>
 </section></div>
 <section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
@@ -49,7 +47,7 @@
         <span hidden id="musTimer"><span id="musRecDot"></span><time id="musTime">٠٠:٠٠</time></span>
         <span hidden id="musClose"></span>
         <!-- مخفي: أزرار التنقل تبقى للتوافق مع كود التنقل -->
-</div><div class="dock" role="group" aria-label="أدوات التسميع">
+</div><div class="dock" role="group" aria-label="أدوات التسميع"><div class="mus-sep"><div class="in"><div class="row">
 <button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
@@ -59,7 +57,7 @@
             </svg>
           <span id="action">بدء التسميع</span><time dir="ltr" id="timer"></time></button>
 <span id="restLabel" hidden>اليوم راحة</span>
-<button id="more" aria-label="تفاصيل الورد والخيارات" title="تفاصيل الورد والخيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div></div>
+<button id="more" aria-label="تفاصيل الورد والخيارات" title="تفاصيل الورد والخيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div></div></div></div></div>
 <div id="recState" role="status"></div><div hidden id="recHint"></div><div hidden id="waveform"></div>        <div id="livePanel" class="live-card" hidden>
           <div class="live-head">
             <h3>المطابقة اللحظية</h3>
@@ -97,5 +95,5 @@
 <script src="schedule.js?v=41"></script><script src="common.js?v=41"></script><script src="quran-match.js?v=32"></script>
 <script src="live-audio.js?v=31"></script>
 <script src="mushaf-view.js?v=31"></script>
-<script src="reader-tools.js?v=31"></script><script src="offline.js?v=41"></script><script src="app.js?v=41"></script>
+<script src="reader-tools.js?v=31"></script><script src="offline.js?v=42"></script><script src="app.js?v=42"></script>
 </body></html>

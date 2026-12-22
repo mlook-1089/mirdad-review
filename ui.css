@@ -137,3 +137,35 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
  #modalWrap .modal-sheet{border-radius:22px 22px 0 0}
 }
 @media(prefers-reduced-motion:reduce){#desk *,#gate *,#modalWrap *{transition:none!important;scroll-behavior:auto}}
+
+/* Student controls use the same octagon, paper and rules as the surah headings. */
+.immersive .dock{
+ --mus-paper:#fbf6e9;--mus-ink:#6b4a2b;--tool:#805b31;--tint:#f0e4d8;
+ display:block;border:0;background:transparent;box-shadow:none;border-radius:0;padding:0;
+ width:min(320px,calc(100vw - 24px));filter:drop-shadow(0 2px 4px #3a27152b)
+}
+html.dark .immersive .dock{--mus-paper:#10201b;--mus-ink:#e8e2ce;--tool:#d9b98c;--tint:#1c3329}
+.immersive .dock .mus-sep{margin:0;--c:11px}
+.immersive .dock .row{padding:0 7px;gap:4px;min-height:46px;border-color:color-mix(in srgb,var(--tool) 60%,transparent)}
+.immersive .dock button,.immersive .dock #history,.immersive .dock #more{
+ background:none;color:var(--tool);border-radius:8px;box-shadow:none;
+}
+.immersive .dock #recordBtn,.immersive .dock #backToPlan,.immersive .dock #restLabel{
+ font:700 17px/1.5 'IBM Plex Sans Arabic',serif;color:var(--mus-ink);padding:0 4px;
+}
+.immersive .dock #recordBtn:not(.on)::before,.immersive .dock #recordBtn:not(.on)::after{
+ content:'';width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--tool);margin:0 5px
+}
+.immersive .dock button:is(:hover,:focus-visible),.immersive .dock :is(#history,#more):hover{background:var(--tint);outline-offset:-3px}
+.immersive .dock #recordBtn.on{background:transparent;color:var(--bad);font-size:15px}
+.immersive .dock #recordBtn.on svg{fill:currentColor}
+.immersive .dock #timer{font-variant-numeric:tabular-nums}
+.immersive .dock #restLabel{font-size:15px}
+.immersive .dock svg{stroke-width:1.6}
+#options #offlineBox{border-top:1px solid var(--line);padding:12px 0 0;text-align:start}
+#downloadState{display:block;font-size:14px;font-weight:600;color:var(--brand-ink)}
+#offlineBox small{display:block;font-size:12px;margin-top:3px}
+@media(max-width:350px){
+ .immersive .dock #recordBtn:not(.on)::before,.immersive .dock #recordBtn:not(.on)::after{display:none}
+ .immersive .dock #recordBtn,.immersive .dock #backToPlan{font-size:15px}
+}

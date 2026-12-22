@@ -216,6 +216,7 @@ function displayPage(p){
   active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('sheetNumber').textContent='ص '+toAr(p);
   $('restLabel').hidden=!!assignment.pages.length;
+  $('restLabel').textContent=students[0].plans.length?'اليوم راحة':'قراءة حرة';
   $('recordBtn').hidden=!active;
   $('backToPlan').hidden=!!active||!assignment.pages.length;
   if(!recording)$('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
@@ -271,8 +272,6 @@ rail.onclick=e=>{
 };
 $('indexOpen').onclick=openIndex;
 $('resumeVerse').onclick=()=>{const v=readPlace();if(v)jump(v)};
-$('download').onclick=downloadReader;
-$('downloadPrint').onclick=downloadPrint;
 const dock=document.querySelector('.dock');
 dock.addEventListener('pointerenter',()=>clearTimeout(idleTimer));
 dock.addEventListener('pointerleave',armDismiss);
@@ -283,9 +282,6 @@ $('more').onclick=()=>{
   const place=readPlace();
   $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
   $('resumeVerse').disabled=!place;
-  if(localStorage.getItem(offlineEnabled)===currentStudentId&&!downloading){
-    $('download').textContent='تحديث التنزيل';$('downloadPrint').hidden=false;
-  }
   openModal('وردي', '',()=>{
     $('optionsHome').append(options);
     armDismiss();
@@ -643,7 +639,6 @@ function render(){
   $('empty').hidden=!!pages.length;
   if(!s.plans.length){
     $('empty').textContent='يمكنك القراءة حتى يحدّد المعلّم وردك.';
-    $('restLabel').textContent='قراءة حرة';
   }else if(!pages.length){
     let d=S.shift(date,1);
     while(!S.status(s,d).pages.length)d=S.shift(d,1);
@@ -655,7 +650,7 @@ function render(){
   readyPages.clear();
   if(restore)jump(place);
   else goToPage((todo[0]||pages[0]||(s.plans.length?S.cycle(s.plans.at(-1))[0]:{page:1})).page);
-  if(localStorage.getItem(offlineEnabled)===s.id)$('downloadPrint').hidden=false;
+  startOfflineDownload();
   retryPending();
 }
 const pendingKey=()=> 'mirdad-pending-'+currentStudentId;

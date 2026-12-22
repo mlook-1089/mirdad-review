@@ -6,6 +6,7 @@ function rememberStudent(){
   localStorage.setItem(offlineSnapshot,JSON.stringify({student:students[0],expires:Date.now()+7*86400000}));
 }
 function forgetStudent(){
+  stopOfflineDownload();
   localStorage.removeItem(offlineSnapshot);
   localStorage.removeItem(offlineEnabled);
 }
@@ -37,95 +38,134 @@ function checkEngine(){
     w.postMessage({type:'check'});
   });
 }
-let downloading=false;
-async function downloadReader(){
-  if(downloading)return;
-  const button=$('download'),status=$('downloadState');
+
+let offlineJob=null, offlineTimer, retryDelay=15000;
+const readyLabel='المصحف والتسميع جاهزان دون اتصال';
+function stopOfflineDownload(){
+  clearTimeout(offlineTimer);
+  offlineJob?.abort();
+  offlineJob=null;
+}
+function startOfflineDownload(){
+  clearTimeout(offlineTimer);
+  if(!currentStudentId||$('reader').hidden||offlineJob)return;
+  if(!navigator.serviceWorker||!window.caches){
+    $('downloadState').textContent='هذا المتصفح لا يدعم الحفظ دون اتصال.';
+    return;
+  }
+  if(!navigator.onLine){
+    $('downloadState').textContent='سيُستأنف التنزيل عند الاتصال.';
+    caches.match('/mirdad-runtime/reader-ready-v42').then(hit=>{
+      if(hit&&!navigator.onLine)$('downloadState').textContent=readyLabel;
+    }).catch(()=>{});
+    return;
+  }
   const id=currentStudentId;
-  downloading=true;button.disabled=true;
-  try{
-    if(!navigator.serviceWorker||!window.caches)throw Error('support');
-    status.textContent='جارٍ حفظ المصحف…';
-    await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('support')),12000))]);
+  const job=offlineJob=new AbortController();
+  const run=async()=>{
+    if(job.signal.aborted||currentStudentId!==id||$('reader').hidden)return;
+    const status=$('downloadState');
+    status.textContent='جارٍ تجهيز المصحف دون اتصال…';
+    const wait=async()=>{
+      while(locked()&&!job.signal.aborted)await new Promise(resolve=>setTimeout(resolve,1200));
+      job.signal.throwIfAborted();
+      if(!navigator.onLine||id!==currentStudentId||$('reader').hidden)throw Error('paused');
+    };
+    const get=async(url,ms=35000)=>{
+      await wait();
+      const signal=typeof AbortSignal.any==='function'?AbortSignal.any([job.signal,AbortSignal.timeout(ms)]):job.signal;
+      const response=await fetch(url,{signal,priority:'low'});
+      if(!response.ok)throw Error('asset');
+      return response;
+    };
+    await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('worker')),30000))]);
     if(!navigator.serviceWorker.controller){
       await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Error('support')),8000);
-        navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve()},{once:true});
+        const ready=()=>{clearTimeout(timer);resolve()};
+        const timer=setTimeout(()=>{navigator.serviceWorker.removeEventListener('controllerchange',ready);reject(Error('controller'))},10000);
+        navigator.serviceWorker.addEventListener('controllerchange',ready,{once:true});
       });
     }
-    const shell=await caches.open('mirdad-app-v41');
+    const shell=await caches.open('mirdad-app-v42');
     const files=['/','/manifest.json','/quran-engine.js?v=3','/asr-worker.js?v=31','/capture-worklet.js?v=31',
       ...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
-    for(const file of files)if(!(await shell.match(file)))await shell.add(file);
-    const runtime=await caches.open('mirdad-engine-v1');
-    const cdn='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-    for(const file of ['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']){
-      const key='/mirdad-runtime/'+file;
-      if(await runtime.match(key))continue;
-      status.textContent='جارٍ تنزيل مكتبة التسميع…';
-      const res=await fetch(cdn+file);
-      if(!res.ok)throw Error('runtime');
-      await runtime.put(key,new Response(await res.arrayBuffer(),{headers:{'Content-Type':file.endsWith('.wasm')?'application/wasm':'text/javascript'}}));
-    }
-    const model=await caches.open('mirdad-quran-asr-89fa27a-v1');
-    for(const file of ['model.int8.onnx','spelling.json']){
-      const url='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/'+file;
-      if(await model.match(url))continue;
-      status.textContent='جارٍ تنزيل نموذج التلاوة…';
-      const res=await fetch(url);
-      if(!res.ok)throw Error('model');
-      const reader=res.body.getReader(),chunks=[];
-      let size=0;
-      while(true){
-        const {done,value}=await reader.read();
-        if(done)break;
-        chunks.push(value);size+=value.length;
-        if(file.endsWith('onnx'))status.textContent='تنزيل نموذج التلاوة · '+toAr(Math.min(100,Math.floor(size/36081762*100)))+'٪';
-      }
-      if(file.endsWith('onnx')&&size!==36081762)throw Error('model');
-      await model.put(url,new Response(new Blob(chunks)));
-    }
-    status.textContent='جارٍ اختبار المحرك على جهازك…';
-    await checkEngine();
-    if(id!==currentStudentId||$('reader').hidden)return;
+    for(const file of files)if(!(await shell.match(file)))await shell.put(file,await get(file));
+    await wait();
     localStorage.setItem(offlineEnabled,id);
     rememberStudent();
-    status.textContent='المصحف كاملًا والمحرك جاهزان. تُعرض الصفحات غير المحمّلة بالنص القرآني.';
-    button.textContent='تحديث التنزيل';
-    $('downloadPrint').hidden=false;
-  }catch(e){
-    status.textContent=e.message==='support'?'تعذّر حفظ الملفات في هذا المتصفح.':'لم يكتمل التنزيل. تحقّق من الاتصال والمساحة ثم أعد المحاولة.';
-    button.textContent='استئناف التنزيل';
-  }finally{downloading=false;button.disabled=false}
-}
-let printing=false;
-async function downloadPrint(){
-  if(printing)return;
-  const button=$('downloadPrint'),status=$('downloadState');
-  printing=true;button.disabled=true;
-  try{
+    const prepareEngine=async()=>{
+      const runtime=await caches.open('mirdad-engine-v1');
+      const model=await caches.open('mirdad-quran-asr-89fa27a-v1');
+      const verified='/mirdad-runtime/ready-89fa27a-1.22.0';
+      let updated=false;
+      for(const file of ['ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']){
+        const key='/mirdad-runtime/'+file;
+        if(await runtime.match(key))continue;
+        updated=true;
+        status.textContent='جارٍ حفظ محرّك التسميع…';
+        const res=await get('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'+file,180000);
+        await runtime.put(key,new Response(res.body,{headers:{'Content-Type':file.endsWith('.wasm')?'application/wasm':'text/javascript'}}));
+      }
+      for(const file of ['model.int8.onnx','spelling.json']){
+        const url='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/'+file;
+        if(await model.match(url))continue;
+        updated=true;
+        status.textContent='جارٍ حفظ نموذج التلاوة…';
+        const res=await get(url,300000);
+        const bytes=await res.arrayBuffer();
+        if(file.endsWith('onnx')&&bytes.byteLength!==36081762)throw Error('model');
+        await model.put(url,new Response(bytes));
+      }
+      if(updated||!await runtime.match(verified)){
+        await wait();
+        status.textContent='جارٍ التحقق من محرّك التسميع…';
+        await checkEngine();
+        await runtime.put(verified,new Response('ok'));
+      }
+    };
+    let engineReady=false;
+    try{await prepareEngine();engineReady=true}catch(e){job.signal.throwIfAborted()}
+    await wait();
     const cache=await caches.open('mirdad-mushaf-v1');
-    let next=1,done=0,failed=0;
-    async function job(){
-      while(next<=604){
-        const n=next++;
+    const saved=new Set((await cache.keys()).map(req=>req.url));
+    const missing=[];
+    for(let n=1;n<=604;n++){
+      const urls=[MushafView.pageUrl(n),MushafView.fontUrl(n)].filter(url=>!saved.has(url));
+      if(urls.length)missing.push(urls);
+    }
+    const runtime=await caches.open('mirdad-engine-v1');
+    if(missing.length||!engineReady)await runtime.delete('/mirdad-runtime/reader-ready-v42');
+    let done=604-missing.length,failed=0;
+    const progress=()=>{status.textContent='حفظ صفحات المصحف وخطوطها · '+toAr(done)+' من ٦٠٤'};
+    if(missing.length)progress();
+    async function worker(){
+      while(missing.length&&failed<8&&!job.signal.aborted&&navigator.onLine){
+        const urls=missing.shift();
         try{
-          for(const url of [MushafView.pageUrl(n),MushafView.fontUrl(n)]){
-            if(await cache.match(url))continue;
-            const res=await fetch(url);
-            if(!res.ok)throw Error('page');
-            await cache.put(url,res);
+          for(const url of urls){
+            // The service worker writes these responses into the shared mushaf cache.
+            const response=await get(url);
+            if(!await cache.match(url))await cache.put(url,response);
+            else await response.arrayBuffer();
           }
           done++;
+          if(done%5===0)progress();
         }catch{failed++}
-        status.textContent='تنزيل رسم المصحف · '+toAr(done)+' من ٦٠٤';
-        if(!navigator.onLine||failed>12)break;
       }
     }
-    await Promise.all(Array.from({length:4},job));
-    if(done!==604)throw Error('partial');
-    status.textContent='اكتمل تنزيل رسم المصحف وخطوط الصفحات الـ٦٠٤.';
-    button.textContent='فحص ملفات الرسم';
-  }catch{button.textContent='استئناف تنزيل الرسم';status.textContent='بقيت صفحات. أعد المحاولة لاستكمالها.'}
-  finally{printing=false;button.disabled=false}
+    await Promise.all([worker(),worker()]);
+    job.signal.throwIfAborted();
+    if(done!==604||!engineReady)throw Error('partial');
+    if(!await runtime.match('/mirdad-runtime/reader-ready-v42'))await runtime.put('/mirdad-runtime/reader-ready-v42',new Response('ok'));
+    status.textContent=readyLabel;
+    retryDelay=15000;
+  };
+  const task=()=>navigator.locks?navigator.locks.request('mirdad-offline',{signal:job.signal},run):run();
+  Promise.resolve().then(task).catch(e=>{
+    if(job.signal.aborted)return;
+    $('downloadState').textContent=e.name==='QuotaExceededError'?'المساحة المتاحة لا تكفي.':'التنزيل غير مكتمل. سيُستأنف تلقائيًا.';
+    offlineTimer=setTimeout(startOfflineDownload,retryDelay);
+    retryDelay=Math.min(600000,retryDelay*2);
+  }).finally(()=>{if(offlineJob===job)offlineJob=null});
 }
+window.addEventListener('online',startOfflineDownload);
