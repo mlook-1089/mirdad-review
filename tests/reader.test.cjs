@@ -39,3 +39,35 @@ test('ordinary spelling of the dagger alif allows a turn without awarding missed
  assert.equal(split.result.status,'incomplete');
  assert.equal(split.result.verified,6);
 });
+
+test('four out of five words count only once the next verse starts',()=>{
+ const plan={verses:['نور علم صدق خير حب','فجر شمس قمر','بر بحر']};
+ const raw='نور علم صدق خير';
+ assert.equal(match.align(plan,raw).verified,0);
+ assert.equal(match.align(plan,raw+' فجر').verified,1);
+ assert.equal(match.align(plan,raw+' بر بحر').items[0].status,'partial');
+ assert.equal(match.align(plan,'نور علم صدق فجر شمس قمر').items[0].status,'partial');
+ const result=match.verify(plan,raw+' فجر شمس قمر بر بحر',.96,[plan],{letters:40});
+ assert.equal(result.status,'complete');
+ assert.equal(result.pct,100);
+ assert.equal(result.rawPct,90);
+ assert.equal(result.verified,3);
+ assert.equal(match.verify(plan,raw+' فجر شمس قمر بر بحر',.3,[plan],{letters:40}).status,'unverified');
+});
+test('threshold uses exact word counts, not a rounded percent',()=>{
+ const plan={verses:[Array(44).fill('نور').join(' '),'فجر']};
+ assert.equal(match.align(plan,'نور '.repeat(35)+'فجر').items[0].status,'partial');
+ assert.equal(match.align(plan,'نور '.repeat(36)+'فجر').items[0].status,'matched');
+});
+test('partial last verse waits for the next page and preserves the following words',()=>{
+ const plan=material(1),last=match.words(plan.verses.at(-1));
+ const prefix=plan.verses.slice(0,-1).join(' ')+' '+last.slice(0,-1).join(' ');
+ const snapshot=text=>({text,confidence:.99,letters:300});
+ assert.equal(match.splitPage(plan,snapshot(prefix)),null);
+ assert.equal(match.splitPage(plan,snapshot(prefix+' كلمة')),null);
+ const next=material(2).verses[0];
+ const split=match.splitPage(plan,snapshot(prefix+' '+next));
+ assert.equal(split?.result.status,'complete');
+ assert.equal(split?.result.items.at(-1).acceptedPartial,true);
+ assert.equal(split?.rest,match.norm(next));
+});
