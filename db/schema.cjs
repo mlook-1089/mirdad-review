@@ -1,4 +1,4 @@
-const {pgTable,text,integer,date,bigint,primaryKey,unique}=require('drizzle-orm/pg-core');
+const {pgTable,text,integer,date,timestamp,bigint,primaryKey,unique}=require('drizzle-orm/pg-core');
 const students=pgTable('mirdad_students',{
   id:text().primaryKey(),name:text().notNull(),secret:text().notNull().unique(),
   version:integer().notNull(),revision:integer().notNull().default(0)
@@ -13,4 +13,7 @@ const results=pgTable('mirdad_results',{
   page:integer().notNull(),status:text().notNull(),pct:integer().notNull(),
   at:bigint({mode:'number'}).notNull()
 },t=>[primaryKey({columns:[t.student,t.day,t.page]})]);
-module.exports={students,plans,results};
+const attempts=pgTable('mirdad_attempts',{
+  bucket:text().primaryKey(),started:timestamp({withTimezone:true}).notNull(),attempts:integer().notNull()
+});
+module.exports={students,plans,results,attempts};

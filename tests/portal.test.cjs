@@ -35,19 +35,21 @@ test('only scheduled days without attempts are missed',()=>{
 test('independent accounts, authorization, revision, record and revocation',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mirdad-'));
  process.env.MIRDAD_DB=path.join(dir,'test.db');
- process.env.MIRDAD_TEACHER_CODE='1234567890abcxyz';
+ process.env.MIRDAD_AUTH='x'.repeat(32)+'.41920';
  const call=async(role,action,body={},cookie='')=>{
    const res={setHeader(k,v){if(k==='Set-Cookie')this.cookie=v.split(';')[0]},writeHead(n){this.status=n},end(str){this.out=JSON.parse(str)}};
    await handler({method:'POST',headers:{'x-mirdad':'1','content-type':'application/json',cookie},body:{role,action,...body}},res);
    return res;
  };
- const t=(await call('teacher','login',{code:process.env.MIRDAD_TEACHER_CODE})).cookie;
+ const t=(await call('teacher','login',{code:'41920'})).cookie;
  assert.ok(t);
+ assert.equal((await call('teacher','login',{code:'419200'})).status,400);
  const admin=(action,body)=>call('teacher',action,body,t);
  assert.equal((await admin('create',{name:'a',plan:{...plan,days:[]}})).status,400);
  const a=await admin('create',{name:'a',plan});
  assert.equal(a.status,200);
  const b=await admin('create',{name:'b',plan});
+ assert.match(a.out.code,/^\d{5}$/);assert.notEqual(a.out.code,b.out.code);assert.notEqual(a.out.code,'41920');
  const student=await call('student','login',{code:a.out.code});
  assert.equal(student.out.students.length,1);
  const s=student.out.students[0];

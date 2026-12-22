@@ -23,18 +23,7 @@ function confetti() {
 }
 if ($('musPrev')) $('musPrev').onclick = () => stepMushaf(-1);
 if ($('musNext')) $('musNext').onclick = () => stepMushaf(1);
-// تنقّل المصحف بالسحب الأفقي
-(function attachMushafSwipe() {
-  const card = $('mushafCard'); if (!card) return;
-  let sx = 0, sy = 0, tracking = false;
-  card.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
-  card.addEventListener('touchend', e => {
-    if (!tracking) return; tracking = false;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    stepMushaf(dx > 0 ? 1 : -1); // RTL: السحب يمينًا = الصفحة التالية
-  }, { passive: true });
-})();
+
 /* ============ المحرك الصوتي — كما كان ============ */
 function ensureWorker() {
   if (!window.Worker) throw Error('المتصفح لا يدعم تشغيل محرك التحليل.');
@@ -117,7 +106,7 @@ function renderLive(st, msg = null) {
 }
 
 /* ============ عارض المصحف QCF ============ */
-const mushafState = { planKey: null, pages: [], pageIndex: 0, highlights: {}, firstUnmatched: null };
+const mushafState = { highlights: {} };
 
 // مؤقّت شريط المصحف — يبدأ مع التسجيل ويتوقف عند الحفظ
 let _musTimerId = 0, _musTimerStart = 0;
@@ -134,71 +123,106 @@ function stopMushafTimer() {
   $('musTimer')?.classList.remove('running');
 }
 
-function planKey(plan) { return plan.start.s + ':' + plan.start.a + '→' + plan.end.s + ':' + plan.end.a; }
-
-async function loadMushafForPlan(plan) {
-  // كل مرة تُفتح فيها خطة اليوم: الآيات مخفية افتراضيًا، لا ينكشف إلا ما يسمّعه الطالب.
-  $('mushafCard')?.classList.remove('mus-hide-unread');
-  const key = planKey(plan);
-  if (mushafState.planKey === key && mushafState.pages.length) {
-    // Same plan — re-render current page without reload
-    renderMushafPage();
-    return;
-  }
-  mushafState.planKey = key;
-  mushafState.highlights = {};
-  mushafState.firstUnmatched = null;
-  const pages = [plan.page];
-  if (!pages.length) {
-    $('mushafStage').innerHTML = '<div class="u-empty"><div class="icon">⚠️</div><div>خطة غير صالحة.</div></div>';
-    setMushafTop('—', '—', '—');
-    return;
-  }
-  mushafState.pages = pages;
-  mushafState.pageIndex = 0;
-  await renderMushafPage();
-  // Preload adjacent fonts quietly
-  if (pages[1]) MushafView.ensurePageFont(pages[1]);
+// Keep the whole book in reading order, with a moving window of rendered pages.
+const bookPages=S.cycle({parts:Array.from({length:30},(_,i)=>i+1)});
+const rail=$('mushafRail');
+const sheets=bookPages.map(v=>{
+  const el=document.createElement('section');
+  el.className='sheet';
+  el.setAttribute('aria-label','صفحة '+toAr(v.page));
+  rail.append(el);
+  return el;
+});
+let pageNumber=0,scrollFrame,resizeTimer;
+const readyPages=new Set();
+function prepare(p){
+  const sheet=sheets[p-1];
+  if(!sheet||readyPages.has(p))return;
+  readyPages.add(p);
+  const v=bookPages[p-1];
+  const body=document.createElement('div');
+  body.className='mushaf-stage';
+  const verses=QuranHelpers.rangeVerses(v.start,v.end);
+  body.innerHTML='<div class="plain">'+verses.map(a=>
+    (a.a===1?'<div class="chapter">سورة '+QuranHelpers.surahName(a.s)+'</div>'+
+     (a.s!==1&&a.s!==9?'<div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':''):'')+
+    '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(a.text)+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div>';
+  const exact=document.createElement('div');
+  exact.className='mushaf-stage preparing';
+  exact.setAttribute('aria-hidden','true');
+  const foot=document.createElement('small');
+  foot.className='folio';foot.textContent=toAr(p);
+  sheet.append(body,exact,foot);
+  MushafView.renderPage(exact,p).then(()=>{
+    if(!exact.isConnected||!exact.querySelector('.ms-seg'))return;
+    if(p===pageNumber){
+      MushafView.applyHighlights(exact,mushafState.highlights);
+      exact.id='mushafStage';
+    }
+    exact.classList.remove('preparing');
+    exact.removeAttribute('aria-hidden');
+    body.remove();
+  }).catch(()=>exact.remove());
 }
-
-// SURAH_NAMES lookup for the top bar
-const SURAH_AR = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
-
-// الحزب = نصف الجزء؛ الجزء = ٢٠ صفحة، فالحزب ≈ ١٠ صفحات. تقريب كافٍ لعرض البنر.
-function hizbOfPage(p) { return Math.min(60, Math.ceil(p / 10.0667)); }
-
-function setMushafTop(page, mid, sura) {
-  const el = $('musTopPage'); if (el) el.textContent = page;
-  const bl = $('musTopMid');  if (bl) bl.innerHTML = mid; // mid may contain <span dir="ltr"> wrappers
-  const su = $('musTopSura'); if (su) su.textContent = sura;
+function displayPage(p){
+  if(!sheets[p-1])return;
+  const previous=pageNumber;
+  pageNumber=p;
+  const old=$('mushafStage');
+  if(old){old.removeAttribute('id');MushafView.applyHighlights(old,{})}
+  mushafState.highlights={};
+  for(const n of [p,p+1,p-1,p+2,p-2])prepare(n);
+  for(const n of readyPages)if(Math.abs(n-p)>3){
+    sheets[n-1].replaceChildren();readyPages.delete(n);
+  }
+  sheets[p-1].querySelector('.mushaf-stage:not(.preparing)').id='mushafStage';
+  if(previous&&previous!==p)document.body.classList.remove('controls');
+  position=assignment.pages.findIndex(v=>v.page===p);
+  const v=assignment.pages[position];
+  active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
+  $('title').textContent=active?(assignment.todo.length?'ورد اليوم · ':'أتممت ورد اليوم · ')+label(v):'صفحة '+toAr(p);
+  $('recordBtn').hidden=!active;
+  $('backToPlan').hidden=!!active||!assignment.pages.length;
+  $('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
+  $('musPrev').disabled=p===1;
+  $('musNext').disabled=p===604;
+  $('currentResult').hidden=true;
 }
-
-async function renderMushafPage() {
-  const p = mushafState.pages[mushafState.pageIndex];
-  if (!p) return;
-  const stage = $('mushafStage').cloneNode(false);
-  $('mushafStage').replaceWith(stage);
-  if(S.parts.some(part=>part[0].page===p&&part[0].start.a!==1&&Object.keys(MUSHAF_INDEX).find(k=>MUSHAF_INDEX[k]===p)!==part[0].start.s+':'+part[0].start.a))fallback(stage,p);
-  else try { await MushafView.renderPage(stage, p, {
-    highlights: mushafState.highlights,
-    onAyahTap: a => { /* reserved for teacher error-mark mode */ }
+const locked=()=>recording||busy||$('recordBtn').disabled;
+function goToPage(p,smooth=false){
+  if(!sheets[p-1]||locked())return;
+  prepare(p);
+  const animate=smooth&&Math.abs(pageNumber-p)===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  rail.scrollTo({left:-(p-1)*rail.clientWidth,behavior:animate?'smooth':'instant'});
+  if(!animate)displayPage(p);
+}
+function stepMushaf(delta){goToPage(pageNumber+delta,true)}
+function selectPage(i){if(assignment.pages[i])goToPage(assignment.pages[i].page,true)}
+rail.addEventListener('scroll',()=>{
+  if(scrollFrame)return;
+  scrollFrame=requestAnimationFrame(()=>{
+    scrollFrame=0;
+    if(!rail.clientWidth||locked())return;
+    const p=Math.round(Math.abs(rail.scrollLeft)/rail.clientWidth)+1;
+    if(p!==pageNumber)displayPage(p);
   });
-  } catch { fallback(stage,p) }
-  if(!stage.isConnected||active?.page!==p)return;
-  // اقرأ اسم السورة المهيمنة على الصفحة من أول segment
-  let suraName = '';
-  const firstSeg = stage.querySelector('.ms-seg');
-  if (firstSeg) suraName = SURAH_AR[(+firstSeg.dataset.s || 1) - 1] || '';
-  // dir="ltr" على الأرقام يمنع القلب ثنائي الاتجاه (bidi) الذي يدمج أرقامًا متجاورة
-  const topMid = current().plan.range;
-  setMushafTop(
-    toAr(p),
-    topMid,
-    suraName ? 'سورة ' + suraName : ''
-  );
-
+},{passive:true});
+window.addEventListener('resize',()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(()=>{if(pageNumber)rail.scrollLeft=-(pageNumber-1)*rail.clientWidth},120);
+});
+function toggleControls(){
+  if(recording||!locked())document.body.classList.toggle('controls');
 }
-function stepMushaf(delta){ if(!recording&&!busy&&!$('recordBtn').disabled) selectPage(position+delta) }
+rail.onclick=toggleControls;
+$('backToPlan').onclick=()=>goToPage((assignment.todo[0]||assignment.pages[0]).page);
+document.addEventListener('keydown',e=>{
+  if(!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
+  if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();toggleControls()}
+});
+
+
 function updateMushafHighlight(hl) {
   // Live alignment: `hl` is keyed by verse index within the plan's verses array.
   const plan = QuranHelpers.materializePlan(current().plan);
@@ -208,29 +232,7 @@ function updateMushafHighlight(hl) {
     byCoord[v.s + ':' + v.a] = hl[i];
   });
   mushafState.highlights = byCoord;
-  // Auto-flip to the page that holds the current verse
-  const currentKey = Object.keys(byCoord).find(k => byCoord[k] === 'current');
-  if (currentKey && window.MUSHAF_INDEX) {
-    const targetPage = window.MUSHAF_INDEX[currentKey];
-    const idx = mushafState.pages.indexOf(targetPage);
-    if (idx >= 0 && idx !== mushafState.pageIndex) {
-      mushafState.pageIndex = idx;
-      renderMushafPage();
-      return;
-    }
-  }
-  const stage = $('mushafStage');
-  MushafView.applyHighlights(stage, byCoord);
-  // Old-style legacy box (test view) also updated:
-  const box = $('versesBox');
-  if (!box) return;
-  Object.keys(hl).forEach(i => {
-    const el = box.querySelector('.ayah-' + i);
-    if (el) {
-      el.classList.remove('matched', 'partial', 'current');
-      el.classList.add(hl[i]);
-    }
-  });
+  MushafView.applyHighlights($('mushafStage'),byCoord);
 }
 
 function settleLive(st, value) { if (st.done) return; st.done = true; st.value = value; st.resolve(value); }
@@ -417,7 +419,7 @@ function setMicRecording() { $('action').textContent='إنهاء';
   setRecState('يسمّع الآن', 'warn');
   $('recHint').textContent = 'اقرأ وردك بوضوح، ثم اضغط لإنهاء التسميع.';
 }
-function setMicIdle() { stopMushafTimer(); $('action').textContent='بدء التسميع'; $('mushafCard').classList.remove('mus-live','mus-hide-unread');
+function setMicIdle() { document.body.classList.add('controls'); rail.classList.remove('fixed'); stopMushafTimer(); $('action').textContent='بدء التسميع'; $('mushafCard').classList.remove('mus-live','mus-hide-unread');
   $('recordBtn').classList.remove('on');
   $('recordBtn').setAttribute('aria-label', 'بدء التسميع');
   $('waveform').classList.remove('on');
@@ -439,6 +441,7 @@ $('recordBtn').onclick = async () => {
     toast('المتصفح لا يدعم التسجيل المباشر.', 'bad'); return;
   }
 
+  rail.classList.add('fixed');
   $('currentResult').hidden = true;
   // Fresh mushaf for this attempt — clear highlights and start with every verse hidden.
   // كل آية تنكشف لحظة يسمّعها الطالب؛ قبلها تبقى ضبابية.
@@ -468,7 +471,7 @@ $('recordBtn').onclick = async () => {
     recorder.onstop = async () => {
       if (failed) return;
       const duration = Math.max(0, (Date.now() - start) / 1000);
-      recording = false; $('recordBtn').disabled=true; clearInterval(timer); cancelAnimationFrame(raf);
+      recording = false; document.body.classList.add('controls'); $('recordBtn').disabled=true; clearInterval(timer); cancelAnimationFrame(raf);
       setRecState('يتحقق نهائيًا…', 'info');
       chunks = [];
       const finalPromise = finishCapture(st);
@@ -534,34 +537,15 @@ function render(){
   const {pages,todo,done}=assignment;
   $('progress').style.width=100*done/(pages.length||1)+'%';
   $('remaining').textContent=pages.length?toAr(done)+' / '+toAr(pages.length):'';
-  $('reading').hidden=!pages.length;
+  document.body.classList.add('immersive');
   $('empty').hidden=!!pages.length;
   if(!pages.length){
-    active=null;
-    $('title').textContent=date<s.plans[0].start?'تبدأ مراجعتك قريبًا':'اليوم راحة';
     let d=S.shift(date,1);
     while(!S.status(s,d).pages.length)d=S.shift(d,1);
-    $('empty').textContent='وردك القادم يوم '+pretty(d)+' · '+ranges(S.status(s,d).pages);
-  }else selectPage(todo.length?pages.indexOf(todo[0]):0);
+    $('empty').textContent='الورد القادم · '+pretty(d)+' · '+ranges(S.status(s,d).pages);
+  }
+  goToPage((todo[0]||pages[0]||S.cycle(s.plans.at(-1))[0]).page);
   retryPending();
-}
-function selectPage(i){
-  const v=assignment.pages[i];
-  if(!v)return;
-  position=i;
-  active={...v,range:label(v),date,plan:students[0].plans.findLast(p=>p.start<=date).id};
-  $('title').textContent=(assignment.todo.length?'ورد اليوم':'أتممت ورد اليوم')+' · ص '+toAr(v.page);
-  $('action').textContent=assignment.results[v.page]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
-  $('musPrev').disabled=i===0;
-  $('musNext').disabled=i===assignment.pages.length-1;
-  $('currentResult').hidden=true;
-  loadMushafForPlan(active);
-}
-function fallback(stage,page){
-  if(active?.page!==page)return;
-  stage.innerHTML='<div class="plain">'+QuranHelpers.rangeVerses(active.start,active.end).map(v=>
-    '<span class="ms-seg" data-s="'+v.s+'" data-a="'+v.a+'">'+esc(v.text)+' ﴿'+toAr(v.a)+'﴾ </span>').join('')+'</div>';
-  MushafView.applyHighlights(stage,mushafState.highlights);
 }
 const pendingKey=()=> 'mirdad-pending-'+currentStudentId;
 async function saveResult(r,plan){
@@ -577,7 +561,7 @@ async function saveResult(r,plan){
 }
 let sending=false;
 async function retryPending(){
-  if(!currentStudentId||sending||busy||recording)return;
+  if(!currentStudentId||sending||locked())return;
   const key=pendingKey();
   const pending=JSON.parse(localStorage.getItem(key)||'[]');
   if(!pending.length)return;
@@ -588,7 +572,7 @@ async function retryPending(){
       catch(e){if(e.status!==400)throw e;toast(failure(e),'bad')}
       localStorage.setItem(key,JSON.stringify(JSON.parse(localStorage.getItem(key)).slice(1)));
     }
-    if(!recording&&!busy)render();
+    if(!locked())render();
   }catch(e){toast(failure(e),'bad')}finally{sending=false}
 }
 window.addEventListener('online',retryPending);

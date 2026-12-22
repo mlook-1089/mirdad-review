@@ -5,9 +5,11 @@ const root=__dirname;
 const dir=process.env.MIRDAD_HOME||path.join(root,'.local');
 fs.mkdirSync(dir,{recursive:true});
 process.env.MIRDAD_DB=path.join(dir,'data.json');
-const file=path.join(dir,'teacher.txt');
-if(!fs.existsSync(file))fs.writeFileSync(file,require('node:crypto').randomBytes(18).toString('base64url'),{mode:0o600});
-process.env.MIRDAD_TEACHER_CODE||=fs.readFileSync(file,'utf8').trim();
+const file=path.join(dir,'local-pin.txt');
+if(!fs.existsSync(file))fs.writeFileSync(file,String(require('node:crypto').randomInt(10000,100000)),{mode:0o600});
+const signing=path.join(dir,'local-key.txt');
+if(!fs.existsSync(signing))fs.writeFileSync(signing,require('node:crypto').randomBytes(32).toString('hex'),{mode:0o600});
+process.env.MIRDAD_AUTH||=fs.readFileSync(signing,'utf8').trim()+'.'+fs.readFileSync(file,'utf8').trim();
 const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json'};
 const port=Number(process.env.PORT||8765);
 http.createServer(async(req,res)=>{

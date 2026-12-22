@@ -15,3 +15,4 @@ CREATE TABLE IF NOT EXISTS mirdad_results (
  pct integer NOT NULL CHECK(pct BETWEEN 0 AND 100), at bigint NOT NULL,
  PRIMARY KEY(student,day,page)
 );
+CREATE TABLE IF NOT EXISTS mirdad_attempts (bucket text PRIMARY KEY, started timestamptz NOT NULL, attempts integer NOT NULL);

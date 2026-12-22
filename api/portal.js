@@ -1,5 +1,5 @@
 'use strict';
-const {randomBytes,createHash,createHmac,timingSafeEqual}=require('node:crypto');
+const {randomBytes,randomInt,createHash,createHmac,timingSafeEqual}=require('node:crypto');
 const fs=require('node:fs');
 global.window={};
 require('../mushaf-index');
@@ -35,8 +35,9 @@ module.exports=async function handler(req,res){
   const conn={};
   try{
     check(req.method==='POST'&&req.headers['x-mirdad']==='1'&&req.headers['content-type']?.startsWith('application/json'));
-    const key=process.env.MIRDAD_TEACHER_CODE;
-    check(key?.length>=16,'لم يضبط مدير المنصة رمز المعلّم بعد.',503);
+    const [key,pin]=(process.env.MIRDAD_AUTH||'').split('.');
+    const digest=code=>'v2:'+createHmac('sha256',key).update('student:'+code).digest('hex');
+    check(key?.length>=32&&/^\d{5}$/.test(pin),'لم يضبط مدير المنصة رمز المعلّم بعد.',503);
     const b=req.body;
     check(b&&JSON.stringify(b).length<4096,'طلب غير صالح.',400);
     const teacher=b.role==='teacher';
@@ -51,15 +52,30 @@ module.exports=async function handler(req,res){
     if(b.action!=='login'){
       check(+expiration>Date.now()&&equal(sign([uid,ver,expiration].join('.')),mac||'')&&
         (teacher?uid==='teacher':!!uid),'أدخل رمزك للمتابعة.',401);
-    }else if(teacher) check(equal(input,key),'رمز الدخول غير صحيح.',401);
-    const filter=teacher?{}:b.action==='login'?{secret:hash(input)}:{id:uid};
+    }else{
+      check(/^\d{5}$/.test(input),'أدخل خمسة أرقام.',400);
+      if(process.env.VERCEL||process.env.DATABASE_URL){
+        const {neon}=require('@neondatabase/serverless');
+        const sql=neon(process.env.DATABASE_URL);
+        const address=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'local';
+        const bucket=sign(address.split(',')[0].trim());
+        const [row]=await sql.query(`INSERT INTO mirdad_attempts(bucket,started,attempts) VALUES ($1,now(),1)
+          ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN mirdad_attempts.started<now()-interval '10 minutes' THEN 1 ELSE mirdad_attempts.attempts+1 END,
+          started=CASE WHEN mirdad_attempts.started<now()-interval '10 minutes' THEN now() ELSE mirdad_attempts.started END RETURNING attempts`,[bucket]);
+        check(row.attempts<=8,'كثرت المحاولات. أعد المحاولة بعد عشر دقائق.',429);
+        conn.success=()=>sql.query('DELETE FROM mirdad_attempts WHERE bucket=$1',[bucket]);
+      }
+      if(teacher)check(equal(input,pin),'رمز الدخول غير صحيح.',401);
+    }
+    const filter=teacher?{}:b.action==='login'?{secret:digest(input)}:{id:uid};
     const {data,save}=await read(filter,b,conn);
     const {students}=data;
     let me;
     if(b.action==='login'){
       const code=String(b.code||'').trim();
-      if(!teacher) me=students.find(s=>equal(s.secret,hash(code)));
-      check(teacher?equal(code,key):me,'رمز الدخول غير صحيح.',401);
+      if(!teacher) me=students.find(s=>equal(s.secret,digest(code)));
+      check(teacher?equal(code,pin):me,'رمز الدخول غير صحيح.',401);
+      await conn.success?.();
       const value=[me?.id||'teacher',me?.version||0,Date.now()+604800000].join('.');
       cookie(value+'.'+sign(value),604800);
     }else{
@@ -95,7 +111,9 @@ module.exports=async function handler(req,res){
           s.plans=s.plans.filter(v=>v.start<=date&&v.start<p.start);
           s.plans.push({start:p.start,days:p.days,parts:p.parts,count:p.count,id:random()});
         }else check(b.action==='reset');
-        if(b.action!=='plan'){code=random();s.secret=hash(code);s.version++}
+        if(b.action!=='plan'){
+          do{code=String(randomInt(10000,100000))}while(code===pin||students.some(v=>v.secret===digest(code)));
+          s.secret=digest(code);s.version++}
       }
       await save(data);
     }

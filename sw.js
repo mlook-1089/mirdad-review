@@ -2,23 +2,23 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v21';
-const RUNTIME = 'mirdad-rt-v21';
+const APP = 'mirdad-app-v26';
+const RUNTIME = 'mirdad-rt-v26';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html', './common.js?v=21','./portal.css?v=21','./schedule.js?v=21',
-  './style.css?v=21',
-  './app.js?v=21',
-  './asr-worker.js?v=21',
+  './index.html', './common.js?v=26','./portal.css?v=26','./schedule.js?v=26',
+  './style.css?v=26',
+  './app.js?v=26',
+  './asr-worker.js?v=26',
   './quran-data.js',
   './quran-engine.js?v=3',
-  './quran-helpers.js?v=21',
-  './quran-match.js?v=21',
-  './live-audio.js?v=21',
-  './capture-worklet.js?v=21',
-  './mushaf-index.js?v=21',
-  './mushaf-view.js?v=21',
+  './quran-helpers.js?v=26',
+  './quran-match.js?v=26',
+  './live-audio.js?v=26',
+  './capture-worklet.js?v=26',
+  './mushaf-index.js?v=26',
+  './mushaf-view.js?v=26',
   './manifest.json'
 ];
 
@@ -55,6 +55,9 @@ self.addEventListener('fetch', e => {
     return;
   }
 
+  if (url.origin === self.location.origin && req.mode==='navigate') {
+    e.respondWith(fetch(req).catch(()=>cacheFirst(req)));return;
+  }
   if (url.origin === self.location.origin) {
     e.respondWith(cacheFirst(req));
     return;
@@ -88,11 +91,7 @@ async function swr(req, name) {
 async function cacheFirstRemote(req, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
-  if (hit) {
-    // Opportunistic refresh in the background
-    fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); }).catch(() => {});
-    return hit;
-  }
+  if (hit) return hit;
   try {
     const res = await fetch(req);
     if (res.ok) cache.put(req, res.clone());

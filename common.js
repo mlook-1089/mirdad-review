@@ -92,12 +92,17 @@ async function enter(code){
     $('exit').hidden=false;
     render();
   }catch(e){
+    document.body.classList.remove('immersive','controls');
     $('gate').hidden=false;
     $(role==='teacher'?'desk':'reader').hidden=$('exit').hidden=$('history').hidden=true;
     $('error').textContent=!code&&e.status===401?'':failure(e);
     if(!e.status) console.error(e);
   }finally{$('login').querySelector('.primary').disabled=false}
 }
+$('code').oninput=e=>{
+  const input=e.target;
+  input.value=input.value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15)).replace(/[^0-9]/g,'').slice(0,5);
+};
 $('login').onsubmit=e=>{e.preventDefault();enter($('code').value.trim())};
 $('reveal').onclick=()=>{
   const hide=$('code').type==='text';

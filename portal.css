@@ -94,3 +94,48 @@ article{padding:14px}
 .pair>*{min-width:0}
 input[type=date]{font-size:14px;padding:10px 4px}
 }
+
+.pass input{letter-spacing:.35em;text-align:center;font-size:21px}
+body.immersive{overflow:hidden;overscroll-behavior:none}
+.immersive #reader,.immersive #reading,.immersive .book,.immersive #mushafCard{
+  margin:0;padding:0;width:100%;height:100dvh;border:none;border-radius:0;
+  max-width:none;max-height:none;box-shadow:none;overflow:hidden
+}
+.immersive #mushafCard{position:fixed;inset:0}
+#mushafRail{
+  display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  scrollbar-width:none;overscroll-behavior:contain;height:100%;outline:none;
+  -webkit-tap-highlight-color:transparent
+}
+#mushafRail::-webkit-scrollbar{display:none}
+#mushafRail.fixed{overflow-x:hidden}
+.sheet{
+  flex:0 0 100%;position:relative;scroll-snap-align:start;scroll-snap-stop:always;
+  display:flex;min-width:0;flex-direction:column;align-items:center;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+.sheet .mushaf-stage{width:min(100%,78dvh);min-width:min(100%,360px)}
+.sheet .preparing{position:absolute;top:env(safe-area-inset-top);bottom:calc(24px + env(safe-area-inset-bottom));visibility:hidden;pointer-events:none}
+.folio{flex:none;height:24px;line-height:22px;color:var(--mus-gold);font-size:14px}
+.sheet .plain{height:100%;width:100%;scrollbar-width:none;line-height:1.95;font-size:clamp(20px,min(5.6vw,3.4dvh),34px)}
+.chapter,.bism{text-align:center;color:var(--mus-gold)}
+.immersive header,.immersive #reader>.line,.immersive .dock,.immersive #empty,.immersive #currentResult,.immersive #initPanel,.immersive #livePanel{
+  position:fixed;z-index:6;left:50%;transform:translateX(-50%);width:min(100%,660px);
+  background:var(--card);padding:10px 14px;border:0;margin:0!important;
+  transition:opacity .16s;box-shadow:none
+}
+.immersive header{top:0;padding:env(safe-area-inset-top) 0 0}
+.immersive #reader>.line{top:calc(64px + env(safe-area-inset-top));border-radius:0 0 14px 14px}
+.immersive #reader h1{font-size:16px}
+.immersive .dock{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0}
+.immersive #currentResult,.immersive #empty,.immersive #livePanel,.immersive #initPanel{
+ bottom:calc(68px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;max-height:48dvh;overflow:auto
+}
+.immersive #livePanel{color:var(--ink);background:var(--card)}
+.immersive #livePanel .live-head,.immersive #liveDetail,.immersive #recState,.immersive #reader>.track{display:none}
+.immersive #initPanel{z-index:7}
+.immersive:not(.controls) :is(header,#reader>.line,.dock,#currentResult,#empty,#initPanel,#livePanel){
+ visibility:hidden;opacity:0;pointer-events:none
+}
+@media(prefers-reduced-motion:reduce){.immersive *{transition:none!important}}
+.immersive:has(#recordBtn.on) :is(header,#reader>.line,#musPrev,#musNext){display:none}

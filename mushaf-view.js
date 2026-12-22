@@ -241,8 +241,8 @@
   async function renderPage(container, pageNum, opts = {}) {
     container.innerHTML = '<div class="mus-loading"><div class="u-spin"></div></div>';
     try {
-      await Promise.all([ensurePageFont(pageNum), ensurePageFont(1)]);
-      const page = await fetchPage(pageNum);
+      const [page]=await Promise.all([fetchPage(pageNum),ensurePageFont(pageNum),ensurePageFont(1)]);
+      if(!container.isConnected)return;
       container.innerHTML = renderPageHtml(page);
       const textEl = container.querySelector('.mus-text');
       await document.fonts.load(`40px "${qcfFamily(pageNum)}"`);

@@ -7,8 +7,8 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=21">
-<link rel="stylesheet" href="portal.css?v=21">
+<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="portal.css?v=26">
 </head>
 <body data-role="student">
 
@@ -23,28 +23,21 @@
 <path d="M70 180V102Q70 55 150 21Q230 55 230 102V180" stroke="#e6c583" fill="none" opacity=".55"/>
 <g fill="#faf1d8" stroke="#c59a52" stroke-linejoin="round"><path d="M150 137L96 113V65Q127 68 150 85Q173 68 204 65V113Z"/><path d="M150 137V85M103 61Q130 64 150 80Q170 64 197 61M117 150L150 137L183 150" fill="none" stroke-width="3"/><path d="M108 79L139 91M108 87L139 99M108 95L134 105M192 79L161 91M192 87L161 99M192 95L166 105"/></g>
 </svg></div>
-<form id="login"><h1>مرحبًا بك في مِرْداد</h1><p>أدخل الرمز الذي أعطاك معلّمك لتبدأ وردك.</p>
-<label for="code">رمز الطالب</label><div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required maxlength="120" id="code"><button type="button" id="reveal">إظهار</button></div>
+<form id="login"><h1>مرحبًا بك في مِرْداد</h1><p>المس المصحف لإظهار أدوات التسميع، واسحب لتقليب الصفحات.</p>
+<label for="code">رمز الطالب · خمسة أرقام</label><div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="•••••" id="code"><button type="button" id="reveal">إظهار</button></div>
 <p id="error" role="alert"></p><button class="primary wide">الدخول إلى وردي</button>
 <a href="/teacher">دخول المعلّم ←</a></form></section></main>
 <main id="reader" hidden><div class="line"><div><small id="hello"></small><h1 id="title"></h1></div><b id="remaining"></b></div>
 <div class="track"><i id="progress"></i></div><div id="empty" hidden></div>
 <section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
-        <!-- شريط علوي: رقم الصفحة · الحزب/الصفحة · اسم السورة -->
-        <div class="mus-top" id="musTop">
-          <span id="musTopPage">—</span>
-          <b id="musTopMid">—</b>
-          <span id="musTopSura">—</span>
-        </div>
-        <div id="mushafStage" class="mushaf-stage"></div>
-        <!-- عناصر الحالة تبقى في الـDOM للتوافق مع كود app.js؛ الشريط السفلي والدوك أُسقطا. -->
+        <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
         <span hidden id="musSave"></span>
         <span hidden id="musCountAlert">٠</span><span hidden id="musCountError">٠</span>
         <span hidden id="musGrade">د ١٠٠</span>
         <span hidden id="musTimer"><span id="musRecDot"></span><time id="musTime">٠٠:٠٠</time></span>
         <span hidden id="musClose"></span>
         <!-- مخفي: أزرار التنقل تبقى للتوافق مع كود التنقل -->
-</div><div class="dock"><button id="musPrev" aria-label="الوجه السابق">→</button>          <button id="recordBtn" class="primary" aria-label="بدء التسميع">
+</div><div class="dock"><button id="musPrev" aria-label="الوجه السابق">→</button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -85,10 +78,10 @@
 </div>
 
 <script src="quran-data.js"></script>
-<script src="quran-helpers.js?v=21"></script>
-<script src="mushaf-index.js?v=21"></script>
-<script src="schedule.js?v=21"></script><script src="common.js?v=21"></script><script src="quran-match.js?v=21"></script>
-<script src="live-audio.js?v=21"></script>
-<script src="mushaf-view.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="quran-helpers.js?v=26"></script>
+<script src="mushaf-index.js?v=26"></script>
+<script src="schedule.js?v=26"></script><script src="common.js?v=26"></script><script src="quran-match.js?v=26"></script>
+<script src="live-audio.js?v=26"></script>
+<script src="mushaf-view.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body></html>
