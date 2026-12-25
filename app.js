@@ -342,6 +342,7 @@ function toggleControls(){
   armDismiss();
 }
 rail.onclick=e=>{
+  if(Listen.tap(e.target))return;
   const word=e.target.closest('.ms-seg');
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
   toggleControls();

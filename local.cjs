@@ -24,7 +24,7 @@ http.createServer(async(req,res)=>{
     }catch{res.writeHead(400);return res.end()}
   }
   const f=url==='/'?'index.html':url==='/teacher'?'teacher.html':url==='/admin'?'admin.html':url.slice(1);
-  if(!/^(index\.html|teacher\.html|admin\.html|manifest\.json|[a-z0-9-]+\.(js|css|png))$/.test(f)||f==='serve.js'||!fs.existsSync(path.join(root,f))){
+  if(!/^(index\.html|teacher\.html|admin\.html|manifest\.json|words-[a-z]+\.json|[a-z0-9-]+\.(js|css|png))$/.test(f)||f==='serve.js'||!fs.existsSync(path.join(root,f))){
     res.writeHead(404);return res.end()
   }
   res.writeHead(200,{'Content-Type':mime[path.extname(f)]+(f.endsWith('.png')?'':'; charset=utf-8'),'Cache-Control':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'credentialless'});
