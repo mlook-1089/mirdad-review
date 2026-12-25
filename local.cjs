@@ -10,7 +10,7 @@ if(!fs.existsSync(file))fs.writeFileSync(file,String(require('node:crypto').rand
 const signing=path.join(dir,'local-key.txt');
 if(!fs.existsSync(signing))fs.writeFileSync(signing,require('node:crypto').randomBytes(32).toString('hex'),{mode:0o600});
 process.env.MIRDAD_AUTH||=fs.readFileSync(signing,'utf8').trim()+'.'+fs.readFileSync(file,'utf8').trim();
-const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json'};
+const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png'};
 const port=Number(process.env.PORT||8765);
 http.createServer(async(req,res)=>{
   if(!['localhost:'+port,'127.0.0.1:'+port].includes(req.headers.host)){res.writeHead(403);return res.end()}
@@ -24,9 +24,9 @@ http.createServer(async(req,res)=>{
     }catch{res.writeHead(400);return res.end()}
   }
   const f=url==='/'?'index.html':url==='/teacher'?'teacher.html':url==='/admin'?'admin.html':url.slice(1);
-  if(!/^(index\.html|teacher\.html|admin\.html|manifest\.json|[a-z0-9-]+\.(js|css))$/.test(f)||f==='serve.js'||!fs.existsSync(path.join(root,f))){
+  if(!/^(index\.html|teacher\.html|admin\.html|manifest\.json|[a-z0-9-]+\.(js|css|png))$/.test(f)||f==='serve.js'||!fs.existsSync(path.join(root,f))){
     res.writeHead(404);return res.end()
   }
-  res.writeHead(200,{'Content-Type':mime[path.extname(f)]+'; charset=utf-8','Cache-Control':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'credentialless'});
+  res.writeHead(200,{'Content-Type':mime[path.extname(f)]+(f.endsWith('.png')?'':'; charset=utf-8'),'Cache-Control':'no-store','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'credentialless'});
   fs.createReadStream(path.join(root,f)).pipe(res)
 }).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/teacher  |  '+file));

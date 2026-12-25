@@ -7,9 +7,10 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>المعلّم · مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 <link rel="stylesheet" href="portal.css?v=45">
-<link rel="stylesheet" href="ui.css?v=45">
+<link rel="stylesheet" href="ui.css?v=46">
+<link rel="stylesheet" href="hifz-plan.css?v=46">
 </head>
 <body data-page="teacher" data-role="teacher">
 
@@ -32,7 +33,7 @@
  <p id="error" role="alert"></p><button class="primary wide">دخول المعلّم<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H4m6-6-6 6 6 6"/></svg></button></form></section></main>
 <main id="desk" hidden><section class="mast"><div><small id="date"></small><h1>متابعة الطلاب</h1></div>
  <div class="tools"><button class="primary" id="add"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>إضافة طالب</button><button id="csv"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>تصدير</button></div></section>
- <div id="stats"></div><section class="sec"><div class="sec-head"><div><h2>ورد اليوم</h2><div id="resultCount" class="sec-sub"></div></div><div class="sec-tools"><input type="search" placeholder="ابحث باسم الطالب" aria-label="بحث" id="find"><select id="progressFilter" aria-label="حالة الورد"><option value="">كل الحالات</option><option value="unfinished">لم يُتمّوا</option><option value="complete">أتمّوا الورد</option><option value="waiting">بلا خطة</option><option value="rest">لا ورد اليوم</option></select></div></div><div id="list"></div></section></main><div class="modal-wrap" id="modalWrap" hidden>
+ <div id="stats"></div><section class="sec"><div class="sec-head"><div><h2>ورد اليوم</h2><div id="resultCount" class="sec-sub"></div></div><div class="sec-tools"><input type="search" placeholder="ابحث باسم الطالب" aria-label="بحث" id="find"><select id="progressFilter" aria-label="حالة الورد"><option value="">كل الحالات</option><option value="unfinished">لم يُتمّوا</option><option value="complete">أتمّوا الورد</option><option value="waiting">بلا خطة جارية</option><option value="rest">لا ورد اليوم</option></select></div></div><div id="list"></div></section></main><main id="planner" hidden></main><div class="modal-wrap" id="modalWrap" hidden>
   <div class="modal-bg" id="modalBg"></div>
   <div class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-grab"></div>
@@ -46,4 +47,4 @@
 <script src="quran-data.js"></script>
 <script src="quran-helpers.js?v=32"></script>
 <script src="mushaf-index.js?v=32"></script>
-<script src="schedule.js?v=45"></script><script src="common.js?v=41"></script><script src="teacher.js?v=41"></script></body></html>
+<script src="schedule.js?v=46"></script><script src="common.js?v=41"></script><script src="hifz-data.js?v=46"></script><script src="hifz-engine.js?v=46"></script><script src="hifz-draw.js?v=46"></script><script src="hifz-plan.js?v=46"></script><script src="teacher.js?v=46"></script></body></html>

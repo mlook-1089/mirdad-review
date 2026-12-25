@@ -80,7 +80,9 @@ function renderStudents(){
       ?`<span class="hz-count">${toAr(hizbs.length)}</span> <small class="muted">من ٦٠</small>`
       :`<span class="hz-none">لا محفوظ</span>`;
     const planCell=p
-      ?`<span class="chip ok">${toAr(p.count)} وجه · ${toAr(p.hizbs.length)} حزب</span>`
+      ?p.drawing
+        ?S.lastDay(p)<date?`<span class="chip warn">انتهت الخطة</span>`:`<span class="chip ok">${esc(p.drawing.title)} · ${PlanImage.amountText(p.drawing.amount)}</span>`
+        :`<span class="chip ok">${toAr(p.count)} وجه · ${toAr(p.hizbs.length)} حزب</span>`
       :`<span class="chip warn">بلا خطة</span>`;
     return `<tr data-id="${s.id}">
       <td data-label="الطالب">${person(s.name)}</td>
@@ -89,6 +91,7 @@ function renderStudents(){
       <td data-label="الخطة">${planCell}</td>
       <td class="row-tools" data-label=""><div class="row-tools-inner">
         <button data-do="edit" class="soft sm">تعديل</button>
+        <button data-do="plan" class="sm">الخطة</button>
         <button data-do="log" class="sm">السجل</button>
         <button data-do="reset" class="sm icon-btn" title="تجديد الرمز" aria-label="تجديد الرمز">تجديد الرمز</button>
         <button data-do="delete" class="sm icon-btn danger" title="حذف" aria-label="حذف">حذف</button>
@@ -141,6 +144,7 @@ $('list').onclick=async e=>{
   const s=students.find(x=>x.id===btn.closest('tr').dataset.id);if(!s)return;
   const act=btn.dataset.do;
   if(act==='edit')studentEditor(s);
+  else if(act==='plan')window.open(location.origin+'/teacher?student='+s.id,'_blank','noopener');
   else if(act==='log')historyFor(s);
   else if(act==='reset'){
     if(!await ask('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟'))return;
@@ -179,13 +183,10 @@ function classDialog(){
   };
 }
 
-/* ============ Student editor — mirrors teacher's editor() ============ */
+/* ============ Student editor ============ */
 function studentEditor(s){
-  const existingHizbs=s?.plans.at(-1)?.hizbs||s?.hizbsMemorized||[];
-  const p=s?.plans.at(-1)||{days:[0,1,2,3,4],count:2,start:date};
   const classId=s?.classId||(!s&&$('classFilter').value!=='__none'?$('classFilter').value:'');
-  const min=s?.log[date]?S.shift(date,1):date;
-  const choices=(arr,selected,name)=>arr.map(([n,lab])=>`<label><input type="checkbox" name="${name}" value="${n}" ${selected.includes(n)?'checked':''}><span>${lab}</span></label>`).join('');
+  const hizbs=s?.hizbsMemorized||[];
   const classOpts=`<option value="">— بلا حلقة —</option>`+
     classesList.map(c=>`<option value="${esc(c.id)}" ${classId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
   openModal(s?'تعديل '+s.name:'إضافة طالب',`
@@ -193,45 +194,23 @@ function studentEditor(s){
     <label>اسم الطالب<input id="pname" maxlength="60" required value="${esc(s?.name)}"></label>
     <label>الحلقة<select id="pclass">${classOpts}</select></label>
     <div class="line"><b>الأحزاب المحفوظة</b><button type="button" id="all">تحديد الكل</button></div>
-    <div class="choices hizbs">${choices(S.hizbs.map((_,i)=>[i+1,toAr(i+1)]),existingHizbs,'hizbs')}</div>
-    <div class="pair"><label>عدد الأوجه يوميًا<input type="number" min="1" max="30" id="count" required value="${p.count}"></label>
-    <label>بدء الخطة<input type="date" id="start" required min="${min}" max="${S.shift(date,365)}" value="${p.start<min?min:p.start}"></label></div>
-    <b>أيام المراجعة</b><div class="choices days">${choices(days.map((d,i)=>[i,d]),p.days,'days')}</div>
-    <p>تبدأ الدورة من أول المحفوظ بترتيب المصحف، وتُعاد بعد آخر وجه. قد يقلّ ورد اليوم الأخير.</p>
-    ${s?'<p>تحلّ الخطة الجديدة محلّ أي خطة مقبلة، وتبقى السجلات السابقة.</p>':''}
-    <div id="preview" class="summary" aria-live="polite"></div><p role="alert" id="issue"></p>
-    <button class="primary wide" id="save">اعتماد</button></form>`);
-  const sel=name=>new FormData($('editor')).getAll(name).map(Number);
-  const plan=()=>({hizbs:sel('hizbs'),days:sel('days'),count:+$('count').value,start:$('start').value});
-  function preview(){
-    const p=plan(),box=$('preview');
-    $('save').disabled=true;
-    $('all').textContent=p.hizbs.length===60?'مسح الاختيار':'تحديد الكل';
-    if(!S.valid(p)){box.textContent='اختر الأحزاب والأيام وحدّد المقدار والتاريخ لمعاينة الورد.';return;}
-    const size=S.cycle(p).length;
-    if(p.count>size){box.textContent='يتجاوز المقدار اليومي عدد الأوجه المحفوظة.';return;}
-    let d=p.start,html='<b>الدورة · '+toAr(size)+' وجهًا في '+toAr(Math.ceil(size/p.count))+' من أيام المراجعة</b>';
-    for(let i=0;i<3;d=S.shift(d,1)){
-      const pages=S.assignment(p,d);
-      if(pages.length){html+='<p>'+pretty(d)+' · '+ranges(pages)+'</p>';i++;}
-    }
-    box.innerHTML=html;$('save').disabled=false;
-  }
+    <div class="choices hizbs">${S.hizbs.map((_,i)=>`<label><input type="checkbox" name="hizbs" value="${i+1}" ${hizbs.includes(i+1)?'checked':''}><span>${toAr(i+1)}</span></label>`).join('')}</div>
+    <p role="alert" id="issue"></p>
+    <button class="primary wide" id="save">حفظ</button></form>`);
+  const sel=()=>new FormData($('editor')).getAll('hizbs').map(Number);
+  const paint=()=>{$('all').textContent=sel().length===60?'مسح الاختيار':'تحديد الكل'};
   $('all').onclick=()=>{
-    const check=sel('hizbs').length!==60;
+    const check=sel().length!==60;
     document.querySelectorAll('[name=hizbs]').forEach(el=>el.checked=check);
-    preview();
+    paint();
   };
-  $('editor').oninput=preview;preview();
+  $('editor').oninput=paint;paint();
   $('editor').onsubmit=async e=>{
     e.preventDefault();
     const name=$('pname').value.trim();
-    const cls=$('pclass').value||null;
-    const hizbs=sel('hizbs');
     $('save').disabled=true;
     try{
-      const body={name,plan:plan(),id:s?.id,classId:cls,hizbsMemorized:hizbs};
-      const out=await api(s?'plan':'create',body);
+      const out=await api(s?'edit':'create',{name,id:s?.id,classId:$('pclass').value||null,hizbsMemorized:sel()});
       closeModal();$('find').value='';$('classFilter').value='';view('studentsSection');render();
       if(out.code)invite(name,out.code);else toast('حُفظت البيانات','ok');
     }catch(err){if($('issue')){$('issue').textContent=failure(err);$('save').disabled=false;}}
@@ -250,7 +229,7 @@ $('csv').onclick=()=>{
       s.name,
       c?c.name:'—',
       (s.hizbsMemorized||[]).join('، '),
-      p?('الأحزاب '+p.hizbs.join('، ')+' · '+p.count+' وجه'):'—',
+      !p?'—':p.drawing?p.drawing.title+' · '+PlanImage.amountText(p.drawing.amount)+' يوميًّا · حتى '+S.lastDay(p):'الأحزاب '+p.hizbs.join('، ')+' · '+p.count+' وجه',
       p?p.start:'—'
     ]);
   }

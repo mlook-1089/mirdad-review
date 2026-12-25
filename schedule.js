@@ -48,7 +48,73 @@
     if(pages.length){pages[0].start={...start};pages.at(-1).end={...end}}
     return pages;
   }
+  /* ===== الخطة المرسومة =====
+     drawing.days: [التاريخ، من، إلى، وصل، مراجعة من، مراجعة إلى، وصل المراجعة]
+     والآيات بترتيبها في المصحف من ٠. الوصل أول الشطر الثاني إذا كان النصيب من سورتين متباعدتين. */
+  const verses=Object.keys(root.MUSHAF_INDEX).map(k=>{const [s,a]=k.split(':').map(Number);return {s,a}});
+  const surahEnds=verses.map((v,i)=>i).filter(i=>verses[i+1]?.s!==verses[i].s);
+  const endOf=i=>surahEnds[verses[i].s-1];
+  const pieces=(a,b,j)=>j==null?[[a,b]]:[[a,endOf(a)],[j,b]];
+  function dayPages([,a,b,j,ra,rb,rj]) {
+    const out=[];
+    const add=(list,kind)=>{
+      for(const [x,y] of list)for(const v of passage(verses[x],verses[y])){
+        // The log keeps one result per page, so two portions on one page become a single stretch.
+        const same=out.find(o=>o.page===v.page);
+        if(!same)out.push({...v,kind});
+        else{
+          if(before(v.start,same.start))same.start=v.start;
+          if(before(same.end,v.end))same.end=v.end;
+        }
+      }
+    };
+    add(pieces(a,b,j),'hifz');
+    if(ra!=null)add(pieces(ra,rb,rj),'review');
+    return out;
+  }
+  const drawn=new WeakMap();
+  function drawnPages(p,date) {
+    if(!drawn.has(p))drawn.set(p,new Map());
+    const cache=drawn.get(p);
+    if(!cache.has(date)){
+      const row=p.drawing.days.find(d=>d[0]===date);
+      cache.set(date,row?dayPages(row):[]);
+    }
+    return cache.get(date);
+  }
+  const isDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&isFinite(Date.parse(d))&&shift(d,0)===d;
+  function validDrawing(w) {
+    const verse=i=>Number.isInteger(i)&&i>=0&&i<verses.length;
+    const portion=(a,b,j)=>verse(a)&&verse(b)&&(j==null?a<=b:verse(j)&&j<=b&&verses[b].s<verses[a].s);
+    return !!w&&typeof w.title==='string'&&w.title.length>0&&w.title.length<=60&&
+      typeof w.amount==='number'&&w.amount>0&&w.amount<=30&&
+      (w.reviewAmount===null||typeof w.reviewAmount==='number'&&w.reviewAmount>0&&w.reviewAmount<=60)&&
+      Array.isArray(w.days)&&w.days.length>0&&w.days.length<=200&&
+      w.days.every((d,i)=>Array.isArray(d)&&d.length===7&&isDate(d[0])&&(!i||d[0]>w.days[i-1][0])&&
+        portion(d[1],d[2],d[3])&&(d[4]===null&&d[5]===null&&d[6]===null||portion(d[4],d[5],d[6])));
+  }
+  // The hizbs a drawn plan memorizes, for the lists that describe plans by hizb.
+  function drawnHizbs(w) {
+    const list=new Set();
+    for(const [,a,b,j] of w.days)for(const [x,y] of pieces(a,b,j))
+      hizbs.forEach((h,i)=>{if(!before(h.at(-1).end,verses[x])&&!before(verses[y],h[0].start))list.add(i+1)});
+    return [...list].sort((a,b)=>a-b);
+  }
+  // The last day of a plan; the older hizb cycles never end.
+  const lastDay=p=>p?.drawing?.days.at(-1)[0];
+  // The next day with a portion after the given date, or null once the plan has ended.
+  function upcoming(s,date) {
+    const last=s.plans.at(-1);
+    if(!last)return null;
+    const limit=lastDay(last)||shift(date>last.start?date:last.start,8);
+    for(let d=shift(date,1);d<=limit;d=shift(d,1)){
+      const pages=status(s,d).pages;
+      if(pages.length)return {date:d,pages};
+    }
+    return null;
+  }
   function assignment(p,date) {
+    if (p?.drawing) return date<p.start?[]:drawnPages(p,date);
     if (!p || date<p.start || !p.days.includes(weekday(date))) return [];
     const n=(Date.parse(date)-Date.parse(p.start))/day;
     let idx=Math.floor(n/7)*p.days.length;
@@ -70,6 +136,6 @@
     const {todo,done}=tally(pages,results);
     return !pages.length?'rest':!todo.length?'complete':done?'partial':Object.keys(results).length?'attempt':date<today()?'missed':'pending';
   }
-  root.Schedule={today,shift,valid,cycle,passage,before,tally,assignment,status,weekday,hizbs,parts};
+  root.Schedule={today,shift,valid,validDrawing,drawnHizbs,lastDay,upcoming,cycle,passage,before,tally,assignment,status,weekday,hizbs,parts};
   if(typeof module!=='undefined') module.exports=root.Schedule;
 })(globalThis);

@@ -39,7 +39,7 @@ module.exports=async function handler(req,res){
     const digest=code=>'v2:'+createHmac('sha256',key).update('student:'+code).digest('hex');
     check(key?.length>=32&&/^\d{5}$/.test(pin),'لم يضبط مدير المنصة رمز المعلّم بعد.',503);
     const b=req.body;
-    check(b&&JSON.stringify(b).length<4096,'طلب غير صالح.',400);
+    check(b&&JSON.stringify(b).length<(b.action==='draw'?15000:4096),'طلب غير صالح.',400);
     const teacher=b.role==='teacher';
     check(teacher||b.role==='student');
     const name='mirdad_'+b.role;
@@ -89,7 +89,7 @@ module.exports=async function handler(req,res){
       if(b.action==='record'){
         check(!teacher && me.id===b.id);
         const day=b.date;
-        check(Array.from({length:b.offline===true?8:2},(_,i)=>S.shift(date,-i)).includes(day)&&day>=me.plans[0].start,'انتهت مهلة حفظ الورد.',400);
+        check(Array.from({length:b.offline===true?8:2},(_,i)=>S.shift(date,-i)).includes(day)&&me.plans.length&&day>=me.plans[0].start,'انتهت مهلة حفظ الورد.',400);
         const plan=me.plans.findLast(p=>p.start<=day);
         check(plan.id===b.plan&&S.assignment(plan,day).some(v=>v.page===b.page),'تغيّر الورد. حدّث الصفحة.',409);
         check(['complete','incomplete','unverified','wrong'].includes(b.status)&&Number.isInteger(b.pct)&&b.pct>=0&&b.pct<=100&&(b.status!=='complete'||b.pct===100));
@@ -198,7 +198,26 @@ module.exports=async function handler(req,res){
           if(Array.isArray(b.hizbsMemorized))s.hizbsMemorized=b.hizbsMemorized;
           students.push(s);
         }else check(s,'لم نجد الطالب.',404);
-        if(['create','plan'].includes(b.action)){
+        if(b.action==='draw'){
+          const w=b.drawing;
+          check(S.validDrawing(w)&&JSON.stringify(w.form??null).length<1000,'راجع المقرَّر والأيام ثم أعد الحفظ.',400);
+          // Days already recited or gone stay with the plan they were recited under.
+          const first=w.days.find(([d])=>d>date||d===date&&!s.log[date])?.[0];
+          check(first&&w.days.at(-1)[0]<=S.shift(date,365),'لا يوم متبقٍّ في هذه الخطة. اختر أسابيع قادمة.',400);
+          s.plans=s.plans.filter(v=>v.start<=date&&v.start<first);
+          s.plans.push({start:first,days:[...new Set(w.days.map(([d])=>S.weekday(d)))].sort(),hizbs:S.drawnHizbs(w),
+            count:Math.max(1,Math.ceil(w.amount)),id:random(),
+            drawing:{title:w.title,amount:w.amount,reviewAmount:w.reviewAmount,days:w.days,form:w.form??null}});
+        // A student can be added first; the plan is drawn afterwards.
+        }else if(b.action==='edit'||b.action==='create'&&b.plan===undefined){
+          check(typeof b.name==='string'&&b.name.trim()&&b.name.trim().length<=60,'اكتب اسم الطالب.',400);
+          check(!b.classId||classList.some(c=>c.id===b.classId),'الحلقة غير موجودة.',404);
+          check(b.hizbsMemorized===undefined||Array.isArray(b.hizbsMemorized)&&b.hizbsMemorized.length<=60&&
+            b.hizbsMemorized.every((n,i,a)=>Number.isInteger(n)&&n>=1&&n<=60&&a.indexOf(n)===i),'راجع الأحزاب المحفوظة.',400);
+          s.name=b.name.trim();
+          if(b.classId!==undefined)s.classId=b.classId||null;
+          if(b.hizbsMemorized!==undefined)s.hizbsMemorized=b.hizbsMemorized;
+        }else if(['create','plan'].includes(b.action)){
           const p=b.plan;
           check(typeof b.name==='string'&&b.name.trim()&&b.name.length<=60&&S.valid(p)&&p.start>=date&&p.start<=S.shift(date,365)&&p.count<=S.cycle(p).length,'راجع الاسم والأحزاب والمقدار وتاريخ البدء.',400);
           check(p.start>date||!s.log[date],'بدأ الطالب مراجعة اليوم. اختر الغد أو يومًا بعده.',409);
@@ -211,14 +230,14 @@ module.exports=async function handler(req,res){
           s.plans=s.plans.filter(v=>v.start<=date&&v.start<p.start);
           s.plans.push({start:p.start,days:p.days,hizbs:p.hizbs,count:p.count,id:random()});
         }else check(b.action==='reset');
-        if(b.action!=='plan'){
+        if(['create','reset'].includes(b.action)){
           do{code=String(randomInt(10000,100000))}while(code===pin||students.some(v=>v.secret===digest(code)));
           s.secret=digest(code);s.version++}
       }
       await save(data);
     }
     const studentsOut=(teacher?students:[me]).map(({id,name,plans,log,classId,hizbsMemorized})=>
-      teacher?{id,name,plans,log,classId,hizbsMemorized}:{id,name,plans,log});
+      teacher?{id,name,plans,log,classId,hizbsMemorized}:{id,name,plans,log,circle:classList.find(c=>c.id===classId)?.name||''});
     send({date,code,students:studentsOut,classes:teacher?classList.map(({id,name})=>({id,name})):undefined});
   }catch(e){
     send({error:e.http?e.message:'تعذّر الاتصال بمخزن البيانات. أعد المحاولة.'},e.http||503);

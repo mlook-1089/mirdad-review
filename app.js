@@ -287,7 +287,7 @@ function displayPage(p){
   active=v?{...v,range:label(v),date,plan:free?free.id:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('sheetNumber').textContent='ص '+toAr(p);
   $('restLabel').hidden=!!assignment.pages.length;
-  $('restLabel').textContent=students[0].plans.length?'اليوم راحة':'قراءة حرة';
+  $('restLabel').textContent=S.upcoming(students[0],date)?'اليوم راحة':'قراءة حرة';
   $('recordBtn').hidden=!active;
   $('freeBtn').hidden=!!active;
   $('history').hidden=!!free;
@@ -349,6 +349,23 @@ rail.onclick=e=>{
 $('indexOpen').onclick=openIndex;
 $('freeOpen').onclick=$('freeBtn').onclick=openFree;
 $('restartPage').onclick=()=>{closeModal();startRecitation()};
+// آخر خطة مرسومة، ولو لم يحن أول أيامها
+const drawnPlan=()=>{const p=students[0].plans.at(-1);return p?.drawing&&{...p.drawing,name:students[0].name,circle:students[0].circle}};
+$('planOpen').onclick=async()=>{
+  const plan=drawnPlan();
+  closeModal();
+  openModal(plan.title,'<p class="note" id="planState" role="status">جارٍ رسم الخطة…</p>',armDismiss);
+  try{
+    const file=await PlanImage.file(plan),state=$('planState');
+    if(!state)return;
+    const src=URL.createObjectURL(file);
+    $('modalBody').innerHTML='<img id="planImage" alt="صورة الخطة"><div class="tools"><button class="primary" id="planShare">مشاركة</button><button id="planSave">تحميل الصورة</button></div>';
+    $('planImage').src=src;
+    modalOnClose=()=>{URL.revokeObjectURL(src);armDismiss()};
+    $('planShare').onclick=()=>PlanImage.share(file,plan.title);
+    $('planSave').onclick=()=>PlanImage.save(file);
+  }catch{if($('planState'))$('planState').textContent='تعذّر رسم الصورة. أعد المحاولة.'}
+};
 $('resumeVerse').onclick=()=>{const v=readPlace();if(v)jump(v)};
 const dock=document.querySelector('.dock');
 dock.addEventListener('pointerenter',()=>clearTimeout(idleTimer));
@@ -360,6 +377,7 @@ $('more').onclick=()=>{
   const place=readPlace();
   $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
   $('resumeVerse').disabled=!place;
+  $('planOpen').hidden=!drawnPlan();
   $('restartPage').hidden=!canResume();
   openModal(free?'تسميع حر':'وردي', '',()=>{
     $('optionsHome').append(options);
@@ -877,9 +895,8 @@ function render(){
   if(!s.plans.length){
     $('empty').textContent='يمكنك القراءة حتى يحدّد المعلّم وردك.';
   }else if(!pages.length){
-    let d=S.shift(date,1);
-    while(!S.status(s,d).pages.length)d=S.shift(d,1);
-    $('empty').textContent='الورد القادم · '+pretty(d)+' · '+ranges(S.status(s,d).pages);
+    const next=S.upcoming(s,date);
+    $('empty').textContent=next?'الورد القادم · '+pretty(next.date)+' · '+ranges(next.pages):'انتهت خطتك. يمكنك القراءة حتى يرسم المعلّم خطة جديدة.';
   }
   const place=readPlace();
   const restore=place&&place.plan===s.plans.findLast(p=>p.start<=date)?.id;
@@ -887,7 +904,7 @@ function render(){
   readyPages.clear();
   if(free)goToPage(pageNumber);
   else if(restore)jump(place);
-  else goToPage((todo[0]||pages[0]||(s.plans.length?S.cycle(s.plans.at(-1))[0]:{page:1})).page);
+  else goToPage((todo[0]||pages[0]||S.upcoming(s,date)?.pages[0]||{page:readPlace()?MUSHAF_INDEX[coordKey(readPlace())]:1}).page);
   startOfflineDownload();
   retryPending();
 }

@@ -1,7 +1,11 @@
 'use strict';
 const {eq,and,gte,inArray,sql}=require('drizzle-orm');
-const {classes,students,plans,results}=require('./schema.cjs');
+const {classes,students,plans,drawings,results}=require('./schema.cjs');
 
+async function hasDrawings(tx){
+  const out=await tx.execute(sql`SELECT to_regclass('mirdad_drawings') IS NOT NULL AS ready`);
+  return out.rows[0].ready;
+}
 async function readDb(db,filter,body){
   const where=filter.secret?eq(students.secret,filter.secret):filter.id?eq(students.id,filter.id):undefined;
   const data=await db.transaction(async tx=>{
@@ -11,6 +15,12 @@ async function readDb(db,filter,body){
     if(ids.length){
       for(const {student,...p} of await tx.select().from(plans).where(inArray(plans.student,ids)).orderBy(plans.start))
         map.get(student).plans.push(p);
+      // Drawn plans live in their own table, so the site keeps working until it is created.
+      if(await hasDrawings(tx)){
+        const drawn=new Map((await tx.select({plan:drawings.plan,data:drawings.data}).from(drawings)
+          .innerJoin(plans,eq(plans.id,drawings.plan)).where(inArray(plans.student,ids))).map(r=>[r.plan,r.data]));
+        for(const s of map.values())for(const p of s.plans)if(drawn.has(p.id))p.drawing=drawn.get(p.id);
+      }
       for(const {student,day,page,...r} of await tx.select().from(results).where(inArray(results.student,ids)))
         (map.get(student).log[day]??={})[page]=r;
     }
@@ -55,14 +65,16 @@ async function readDb(db,filter,body){
             .where(and(eq(students.id,id),eq(students.revision,revision))).returning({id:students.id});
           if(!updated.length)throw Object.assign(Error('تغيّرت البيانات أثناء الحفظ. أعد المحاولة.'),{http:409});
         }
-        if(body.action==='create'||body.action==='plan'){
-          const p=s.plans.at(-1);
+        if(['create','plan','draw'].includes(body.action)&&s.plans.length){
+          const {drawing,...p}=s.plans.at(-1);
+          if(drawing&&!await hasDrawings(tx))throw Object.assign(Error('لم يُهيّأ جدول الخطط المرسومة بعد. شغّل npm run db:migrate.'),{http:503});
           await tx.delete(plans).where(and(eq(plans.student,id),gte(plans.start,p.start)));
           // A rescheduled future plan supersedes the previous pending date.
           const keep=s.plans.map(row=>row.id);
           const old=await tx.select({id:plans.id}).from(plans).where(eq(plans.student,id));
           for(const row of old)if(!keep.includes(row.id))await tx.delete(plans).where(eq(plans.id,row.id));
           await tx.insert(plans).values({...p,student:id});
+          if(drawing)await tx.insert(drawings).values({plan:p.id,data:drawing});
         }else if(body.action==='record'){
           const r=s.log[body.date][body.page];
           await tx.insert(results).values({...r,student:id,page:body.page,day:body.date})

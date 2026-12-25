@@ -235,3 +235,4 @@ html.dark .immersive :is(#recState,#initPanel,#currentResult){
 #currentResult button:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 #modalBody #restartPage{grid-column:1/-1}
 @media(prefers-reduced-motion:reduce){.lvl b,#recState{transition:none}}
+#modalBody #planImage{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);margin-bottom:14px}

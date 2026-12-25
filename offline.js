@@ -86,9 +86,9 @@ function startOfflineDownload(){
         navigator.serviceWorker.addEventListener('controllerchange',ready,{once:true});
       });
     }
-    const shell=await caches.open('mirdad-app-v45');
+    const shell=await caches.open('mirdad-app-v46');
     const files=['/','/manifest.json','/quran-engine.js?v=44','/asr-worker.js?v=44','/capture-worklet.js?v=44',
-      ...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
+      ...'/plan-logo-r.png','/plan-logo-m.png',...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
     for(const file of files)if(!(await shell.match(file)))await shell.put(file,await get(file));
     await wait();
     localStorage.setItem(offlineEnabled,id);
