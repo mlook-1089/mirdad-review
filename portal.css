@@ -17,7 +17,7 @@ button:focus-visible,input:focus-visible,.choices input:focus-visible+span{outli
 .wide,input{width:100%;min-width:0}
 input{font-size:16px;padding:10px}
 label{display:block;font-weight:600}
-p,small,#recState{color:var(--ink2);font-size:14px}
+p,small{color:var(--ink2);font-size:14px}
 h1{font-size:clamp(21px,3vw,27px)}h2{font-size:19px}
 #gate{display:grid;place-items:center;min-height:calc(100dvh - 72px);padding:20px;background:radial-gradient(ellipse at top,var(--brand-soft),transparent 68%)}
 .entry,.book,article,.blank,#empty{background:var(--card);border:1px solid var(--line);border-radius:21px;overflow:hidden;box-shadow:0 12px 38px #123e3210}
@@ -75,11 +75,9 @@ summary:before{content:'＋'}details[open] summary:before{content:'−'}summary 
 #recordBtn svg{width:21px;height:21px}
 #recordBtn.on{background:#a13c33}
 #recordBtn:not(.on) time{display:none}
-#recState{text-align:center;margin:5px}
 .plain{padding:12px 16px;overflow:auto;font:clamp(21px,5vw,27px)/2.05 'Amiri Quran','Traditional Arabic',serif;text-align:justify}
 .plain .ms-seg{font:inherit;white-space:normal}
 .plain .h-matched{color:var(--ok)}
-#currentResult button{margin:10px 0}
 .net-bar{z-index:200}
 @media(max-width:680px){
 header>.line,#desk{padding:10px 12px}
@@ -120,8 +118,8 @@ body.immersive{overflow:hidden;overscroll-behavior:none}
 .sheet .plain{height:100%;width:100%;scrollbar-width:none;line-height:1.95;font-size:clamp(20px,min(5.6vw,3.4dvh),34px)}
 .chapter,.bism{text-align:center;color:var(--mus-gold)}
 
-.immersive header,.immersive #recState,.immersive #liveDetail,.immersive .live-head{display:none}
-.immersive .dock,.immersive :is(#initPanel,#currentResult,#livePanel){
+.immersive header{display:none}
+.immersive .dock,.immersive :is(#initPanel,#currentResult){
   position:fixed;z-index:6;left:50%;transform:translate(-50%,0);margin:0!important;
   background:var(--card);box-shadow:0 4px 22px #102b2426;
   transition:opacity .18s ease,transform .22s ease,visibility 0s
@@ -139,14 +137,12 @@ body.immersive{overflow:hidden;overscroll-behavior:none}
 .dock #recordBtn,.dock #backToPlan{font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
 .dock #recordBtn svg{height:18px;width:18px}
 #restLabel{color:var(--ink2);font-size:14px}
-.immersive :is(#initPanel,#currentResult,#livePanel){
- bottom:calc(70px + env(safe-area-inset-bottom));border-radius:16px;max-height:42dvh;
- overflow:auto;width:min(360px,94vw);padding:8px;color:var(--ink)
-}
+.immersive :is(#initPanel,#currentResult){bottom:calc(70px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px))}
 .immersive #initPanel{z-index:7}
 .immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more){display:none}
-.immersive:has(#recordBtn.on) .dock{width:175px}
-.immersive:not(.controls) :is(.dock,#currentResult,#initPanel,#livePanel){
+.immersive:has(#recordBtn.on) .dock{width:236px}
+.immersive:has(#recordBtn.hold) .dock{width:150px}
+.immersive:not(.controls) :is(.dock,#currentResult,#initPanel){
  visibility:hidden;opacity:0;pointer-events:none;transform:translate(-50%,9px);
  transition:opacity .14s,transform .18s,visibility 0s .18s
 }

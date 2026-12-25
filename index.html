@@ -7,9 +7,9 @@
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=31">
-<link rel="stylesheet" href="portal.css?v=41">
-<link rel="stylesheet" href="ui.css?v=42">
+<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="portal.css?v=44">
+<link rel="stylesheet" href="ui.css?v=44">
 <link rel="stylesheet" href="reader-panel.css?v=43">
 </head>
 <body data-page="index" data-role="student">
@@ -34,7 +34,7 @@
 <main id="reader" hidden><div id="optionsHome" hidden><section id="options"><section class="wardRange"><small id="hello"></small><h1 id="title"></h1>
 <div class="wardMeter"><div class="track"><i id="progress"></i></div><b id="remaining"></b></div></section><div id="empty" hidden></div>
 <div class="pageActions"><button id="musPrev"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>السابق</button><span id="sheetNumber"></span><button id="musNext">التالي<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 10H3m6-6-6 6 6 6"/></svg></button></div>
-<div class="indexActions"><button id="indexOpen">فهرس المصحف</button><button id="resumeVerse">آخر موضع</button></div>
+<div class="indexActions"><button id="indexOpen">فهرس المصحف</button><button id="resumeVerse">آخر موضع</button><button id="restartPage" hidden>تسميع الوجه من أوله</button></div>
 <div id="offlineBox"><span id="downloadState">يُحفظ المصحف تلقائيًا على هذا الجهاز.</span>
 <small>تبقى خطتك وسجلّك على جهازك ٧ أيام من آخر اتصال، وتُحذف النسخة عند الخروج.</small></div>
 <div hidden aria-hidden="true"><button id="download" hidden></button><button id="downloadPrint" hidden></button></div>
@@ -42,14 +42,8 @@
 </section></div>
 <section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
         <progress id="dailyLine" aria-label="إنجاز ورد اليوم" max="1" value="0"></progress><div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
-        <span hidden id="musSave"></span>
-        <span hidden id="musCountAlert">٠</span><span hidden id="musCountError">٠</span>
-        <span hidden id="musGrade">د ١٠٠</span>
-        <span hidden id="musTimer"><span id="musRecDot"></span><time id="musTime">٠٠:٠٠</time></span>
-        <span hidden id="musClose"></span>
-        <!-- مخفي: أزرار التنقل تبقى للتوافق مع كود التنقل -->
 </div><div class="dock" role="group" aria-label="أدوات التسميع"><div class="mus-sep"><div class="in"><div class="row">
-<button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
+<button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>العودة إلى وردي</button><button id="pauseBtn" hidden aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8.5 5v14M15.5 5v14"/><path class="g" d="M8 5l11 7-11 7Z"/></svg><span>متابعة</span></button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -59,26 +53,9 @@
           <span id="action">بدء التسميع</span><time dir="ltr" id="timer"></time></button>
 <span id="restLabel" hidden>اليوم راحة</span>
 <button id="more" aria-label="تفاصيل الورد والخيارات" title="تفاصيل الورد والخيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div></div></div></div></div>
-<div id="recState" role="status"></div><div hidden id="recHint"></div><div hidden id="waveform"></div>        <div id="livePanel" class="live-card" hidden>
-          <div class="live-head">
-            <h3>المطابقة اللحظية</h3>
-            <span id="liveBadge" class="u-pill">—</span>
-          </div>
-          <div class="live-num">
-            <strong id="livePercent">0%</strong>
-            <span id="liveCount">—</span>
-          </div>
-          <div class="u-bar light" aria-hidden="true"><i id="liveBar" style="width:0%"></i></div>
-          <p id="liveDetail" class="u-muted" style="margin-top:8px;">المؤشر يتجدد عند الوقفات.</p>
-        </div>
-
-        <!-- تقدّم التهيئة -->
-        <div id="initPanel" class="u-note info" hidden>
-          <div id="initLabel">تهيئة المحرك…</div>
-          <div class="progress-track"><i id="initBar" style="width:0%"></i></div>
-        </div>
-
-        <div id="currentResult" style="margin-top:10px;" hidden></div>
+<div id="recState" hidden><i class="lvl" aria-hidden="true"><b></b><b></b><b></b><b></b></i><span id="recCount" aria-hidden="true"></span><span id="recMsg" role="status"></span></div>
+<div id="initPanel" hidden><div id="initLabel" role="status"></div><div class="progress-track" aria-hidden="true"><i id="initBar"></i></div></div>
+<div id="currentResult" aria-live="polite" hidden></div>
 </section></main><div class="modal-wrap" id="modalWrap" hidden>
   <div class="modal-bg" id="modalBg"></div>
   <div class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -92,8 +69,8 @@
 <script src="quran-data.js"></script>
 <script src="quran-helpers.js?v=31"></script>
 <script src="mushaf-index.js?v=31"></script>
-<script src="schedule.js?v=41"></script><script src="common.js?v=43"></script><script src="quran-match.js?v=32"></script>
-<script src="live-audio.js?v=31"></script>
+<script src="schedule.js?v=41"></script><script src="common.js?v=43"></script><script src="quran-match.js?v=44"></script>
+<script src="live-audio.js?v=44"></script>
 <script src="mushaf-view.js?v=31"></script>
-<script src="reader-tools.js?v=31"></script><script src="offline.js?v=43"></script><script src="app.js?v=43"></script>
+<script src="reader-tools.js?v=31"></script><script src="offline.js?v=44"></script><script src="app.js?v=44"></script>
 </body></html>
