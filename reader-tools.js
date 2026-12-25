@@ -8,7 +8,8 @@ const toDigits=s=>s.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
 const placeKey=()=> 'mirdad-place-'+currentStudentId;
 let lastPlace=null;
 function savePlace(v){
-  if(!currentStudentId||!v||!MUSHAF_INDEX[coordKey(v)])return;
+  // A free passage must not move the student's place in the daily reading.
+  if(free||!currentStudentId||!v||!MUSHAF_INDEX[coordKey(v)])return;
   lastPlace={s:v.s,a:v.a};
   try{localStorage.setItem(placeKey(),JSON.stringify({...lastPlace,date,plan:students[0].plans.findLast(p=>p.start<=date)?.id}))}catch{}
 }
@@ -31,13 +32,19 @@ function highlightPlace(stage,v){
 }
 function decoratePage(stage,p){
   const pages=assignment.pages;
+  // Ayahs around a free passage are not being recited, so they are never blurred.
+  const part=free&&pages.find(v=>v.page===p);
+  if(part)for(const el of stage.querySelectorAll('.ms-seg')){
+    const v={s:+el.dataset.s,a:+el.dataset.a};
+    el.classList.toggle('outside',S.before(v,part.start)||S.before(part.end,v));
+  }
   const mark=(v,first)=>{
     if(!v||MUSHAF_INDEX[coordKey(v)]!==p)return;
     const nodes=targetWords(stage,v);
     const el=nodes[first?0:nodes.length-1];
     if(!el)return;
     el.classList.add(first?'ward-start':'ward-end');
-    el.title=first?'بداية الورد':'نهاية الورد';
+    el.title=first?(free?'بداية المقطع':'بداية الورد'):free?'نهاية المقطع':'نهاية الورد';
   };
   mark(pages[0]?.start,true);mark(pages.at(-1)?.end,false);
   if(p===pageNumber&&!recording&&lastPlace&&MUSHAF_INDEX[coordKey(lastPlace)]===p)highlightPlace(stage,lastPlace);
@@ -58,7 +65,7 @@ function openIndex(){
   const prev=readPlace();
   openModal('فهرس المصحف',`
     <form id="jumpForm"><input id="pageInput" type="text" inputmode="numeric" maxlength="3" aria-label="رقم الصفحة" placeholder="صفحة من ١ إلى ٦٠٤" required><button class="primary">انتقال</button></form>
-    <div id="shortcuts">${assignment.pages.length?'<button id="todayJump">وردي اليوم</button>':''}${prev?'<button id="lastJump">آخر موضع · '+refText(prev)+'</button>':''}</div>
+    <div id="shortcuts">${assignment.pages.length?'<button id="todayJump">'+(free?'المقطع المختار':'وردي اليوم')+'</button>':''}${prev?'<button id="lastJump">آخر موضع · '+refText(prev)+'</button>':''}</div>
     <div id="categories"><button data-kind="sura">السور</button><button data-kind="part">الأجزاء</button><button data-kind="hizb">الأحزاب</button></div>
     <input id="indexSearch" type="search" aria-label="بحث في الفهرس">
     <div id="indexRows"></div>`);
@@ -96,9 +103,59 @@ function openIndex(){
   $('indexRows').onclick=e=>{const item=e.target.closest('[data-jump]');if(item)jump(coord(item.dataset.jump))};
   search.oninput=draw;choose(kind);
 }
+/* ============ التسميع الحر ============ */
+// Any passage the student picks. It lives on this screen only: nothing reaches the plan or the teacher.
+function openFree(){
+  if(locked())return;
+  closeModal();
+  const place=readPlace(),page=bookPages[pageNumber-1];
+  let start=free?.start||(place&&MUSHAF_INDEX[coordKey(place)]===pageNumber?coord(coordKey(place)):page.start);
+  let end=free?.end||page.end;
+  const field=(id,name)=>'<fieldset><legend>'+name+'</legend><select id="'+id+'Surah" aria-label="'+name+' السورة"></select><select id="'+id+'Ayah" aria-label="'+name+' الآية"></select></fieldset>';
+  openModal('تسميع حر','<form id="freeForm">'+field('from','من')+field('to','إلى')+
+    '<p id="freeCount" role="status"></p><button class="primary">بدء التسميع</button><small>لا يُحسب من وردك ولا يظهر في سجلّك.</small></form>');
+  const options=(id,from,to,value,name)=>{
+    let html='';
+    for(let n=from;n<=to;n++)html+='<option value="'+n+'"'+(n===value?' selected':'')+'>'+name(n)+'</option>';
+    $(id).innerHTML=html;
+  };
+  const surah=n=>toAr(n)+' · '+QuranHelpers.surahName(n),ayah=n=>'الآية '+toAr(n);
+  function draw(){
+    options('fromSurah',1,114,start.s,surah);
+    options('fromAyah',1,QuranHelpers.ayahCount(start.s),start.a,ayah);
+    options('toSurah',start.s,114,end.s,surah);
+    options('toAyah',end.s===start.s?start.a:1,QuranHelpers.ayahCount(end.s),end.a,ayah);
+    $('freeCount').textContent=ayahs(QuranHelpers.rangeVerseCount(start,end))+' · '+faces(S.passage(start,end).length);
+  }
+  const lastOf=s=>({s,a:QuranHelpers.ayahCount(s)});
+  $('fromSurah').onchange=e=>{start={s:+e.target.value,a:1};end=lastOf(start.s);draw()};
+  $('fromAyah').onchange=e=>{start={s:start.s,a:+e.target.value};if(S.before(end,start))end=lastOf(start.s);draw()};
+  $('toSurah').onchange=e=>{end=lastOf(+e.target.value);draw()};
+  $('toAyah').onchange=e=>{end={s:end.s,a:+e.target.value};draw()};
+  $('freeForm').onsubmit=e=>{
+    e.preventDefault();
+    closeModal();
+    setFree({id:'free:'+Date.now(),start,end,pages:S.passage(start,end),results:{}});
+    startRecitation();
+  };
+  draw();
+}
+function setFree(value){
+  free=value;
+  assignment=ward();
+  showDailyRange();showMeter();
+  // Page marks belong to the previous passage; draw them again.
+  for(const n of readyPages)sheets[n-1].replaceChildren();
+  readyPages.clear();
+  goToPage((assignment.todo[0]||assignment.pages[0])?.page||pageNumber);
+  // Moving to another page hides the buttons; the student needs them right away.
+  document.body.classList.add('controls');armDismiss();
+}
+const leaveFree=()=>{if(locked())return;$('currentResult').hidden=true;setFree(null)};
 function progressLine(){
   const {pages,done}=assignment;
   $('dailyLine').hidden=!pages.length;
+  $('dailyLine').setAttribute('aria-label',free?'إنجاز التسميع الحر':'إنجاز ورد اليوم');
   $('dailyLine').max=pages.length||1;
   $('dailyLine').value=done;
 }

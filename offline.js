@@ -30,7 +30,7 @@ function mergeQueued(){
 }
 function checkEngine(){
   return new Promise((resolve,reject)=>{
-    const w=new Worker('asr-worker.js?v=31');
+    const w=new Worker('asr-worker.js?v=44');
     const timer=setTimeout(()=>finish(false),120000);
     function finish(ok){clearTimeout(timer);w.terminate();ok?resolve():reject(Error('engine'))}
     w.onerror=()=>finish(false);
@@ -86,9 +86,9 @@ function startOfflineDownload(){
         navigator.serviceWorker.addEventListener('controllerchange',ready,{once:true});
       });
     }
-    const shell=await caches.open('mirdad-app-v43');
-    const files=['/','/manifest.json','/quran-engine.js?v=3','/asr-worker.js?v=31','/capture-worklet.js?v=31',
-      ...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
+    const shell=await caches.open('mirdad-app-v47');
+    const files=['/','/manifest.json','/quran-engine.js?v=44','/asr-worker.js?v=44','/capture-worklet.js?v=44',
+      '/plan-logo-r.png','/plan-logo-m.png',...Array.from(document.scripts,s=>s.src).filter(Boolean),...Array.from(document.querySelectorAll('link[rel=stylesheet]'),el=>el.href)];
     for(const file of files)if(!(await shell.match(file)))await shell.put(file,await get(file));
     await wait();
     localStorage.setItem(offlineEnabled,id);
@@ -106,14 +106,13 @@ function startOfflineDownload(){
         const res=await get('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'+file,180000);
         await runtime.put(key,new Response(res.body,{headers:{'Content-Type':file.endsWith('.wasm')?'application/wasm':'text/javascript'}}));
       }
-      for(const file of ['model.int8.onnx','spelling.json']){
-        const url='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/'+file;
-        if(await model.match(url))continue;
+      const url='https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/model.int8.onnx';
+      if(!await model.match(url)){
         updated=true;
         status.textContent='جارٍ حفظ نموذج التلاوة…';
         const res=await get(url,300000);
         const bytes=await res.arrayBuffer();
-        if(file.endsWith('onnx')&&bytes.byteLength!==36081762)throw Error('model');
+        if(bytes.byteLength!==36081762)throw Error('model');
         await model.put(url,new Response(bytes));
       }
       if(updated||!await runtime.match(verified)){

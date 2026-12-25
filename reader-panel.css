@@ -80,3 +80,12 @@ html.dark #modalWrap{
  #modalBody #options #title,#modalBody .journal h2{font-size:16px}
  #modalSheet #modalBody button{font-size:13px;padding:6px}
 }
+/* Free recitation */
+#modalBody .indexActions :is(#freeOpen,#planOpen){grid-column:1/-1}
+#freeForm{display:grid;gap:12px}
+#freeForm fieldset{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;border:0;margin:0;padding:0;min-width:0}
+#freeForm legend{color:var(--gold);font-size:14px;font-weight:600;padding:0 0 4px}
+#freeForm select{min-width:0;width:100%;min-height:46px;padding:6px 10px;font:inherit;font-size:16px;color:var(--mus-ink);background:var(--wash);border:1px solid var(--fine);border-radius:4px}
+#freeForm select:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#freeCount{margin:0;text-align:center;color:var(--mus-ink)}
+#freeForm small{text-align:center;color:var(--muted);font-size:13px}

@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS mirdad_plans (
  days integer[] NOT NULL CHECK (cardinality(days) BETWEEN 1 AND 7),
  count integer NOT NULL CHECK (count BETWEEN 1 AND 30), UNIQUE(student,start)
 );
+CREATE TABLE IF NOT EXISTS mirdad_drawings (
+ plan text PRIMARY KEY REFERENCES mirdad_plans(id) ON DELETE CASCADE,
+ data jsonb NOT NULL
+);
 CREATE TABLE IF NOT EXISTS mirdad_results (
  student text NOT NULL REFERENCES mirdad_students(id), day date NOT NULL,
  page integer NOT NULL CHECK(page BETWEEN 1 AND 604),

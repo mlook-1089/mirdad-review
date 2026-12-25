@@ -1,4 +1,4 @@
-const {pgTable,text,integer,date,timestamp,bigint,primaryKey,unique}=require('drizzle-orm/pg-core');
+const {pgTable,jsonb,text,integer,date,timestamp,bigint,primaryKey,unique}=require('drizzle-orm/pg-core');
 const classes=pgTable('mirdad_classes',{
   id:text().primaryKey(),name:text().notNull().unique(),
   createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow()
@@ -14,6 +14,9 @@ const plans=pgTable('mirdad_plans',{
   start:date({mode:'string'}).notNull(),hizbs:integer().array().notNull(),
   days:integer().array().notNull(),count:integer().notNull()
 },t=>[unique().on(t.student,t.start)]);
+const drawings=pgTable('mirdad_drawings',{
+  plan:text().primaryKey().references(()=>plans.id,{onDelete:'cascade'}),data:jsonb().notNull()
+});
 const results=pgTable('mirdad_results',{
   student:text().notNull().references(()=>students.id),day:date({mode:'string'}).notNull(),
   page:integer().notNull(),status:text().notNull(),pct:integer().notNull(),
@@ -22,4 +25,4 @@ const results=pgTable('mirdad_results',{
 const attempts=pgTable('mirdad_attempts',{
   bucket:text().primaryKey(),started:timestamp({withTimezone:true}).notNull(),attempts:integer().notNull()
 });
-module.exports={classes,students,plans,results,attempts};
+module.exports={classes,students,plans,drawings,results,attempts};

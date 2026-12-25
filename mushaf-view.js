@@ -101,7 +101,8 @@
       if (!layer) return;
       const words = Array.from(line.querySelectorAll(':scope > .ms-seg'));
       const kind = w =>
-        w.classList.contains('h-current') ? 'c'
+        w.classList.contains('h-word') ? 'w'
+          : w.classList.contains('h-current') ? 'c'
           : w.classList.contains('h-matched') ? 'm'
           : w.classList.contains('h-partial') ? 'p'
           : w.classList.contains('h-missing') ? 'x' : '';

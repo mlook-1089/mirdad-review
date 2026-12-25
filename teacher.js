@@ -1,7 +1,10 @@
 'use strict';
 // Honor ?class=<id> from the admin's share link.
 const classFilterId=(new URLSearchParams(location.search)).get('class')||null;
+let toDraw=(new URLSearchParams(location.search)).get('student');
 function render(){
+  const asked=toDraw&&students.find(s=>s.id===toDraw);toDraw=null;
+  if(asked)return Planner.open(asked);
   $('desk').hidden=false;
   $('date').textContent=pretty(date);
   const q=$('find').value.trim();
@@ -16,25 +19,26 @@ function render(){
   const done=due.filter(r=>!r.todo.length);
   metrics([['الطلاب',group.length,'people'],['عليهم ورد',due.length,'book'],['أتمّوا الورد',done.length,'check'],['لم يُتمّوا',due.length-done.length,'clock']]);
   const filter=$('progressFilter').value;
-  const result=group.filter(({s,state,todo})=>s.name.includes(q)&&(!filter||filter===(!s.plans.length?'waiting':todo.length?'unfinished':state)));
+  const result=group.filter(({s,state,todo})=>s.name.includes(q)&&(!filter||filter===(!s.plans.length||S.lastDay(s.plans.at(-1))<date?'waiting':todo.length?'unfinished':state)));
   $('resultCount').textContent='عدد الطلاب · '+toAr(result.length);
   $('list').innerHTML=result.map(({s,state,done,pages})=>{
     const p=s.plans.at(-1);
-    const info=!p?'بانتظار تحديد الخطة':pages.length?ranges(pages):p===s.plans[0]&&p.start>date?'تبدأ الخطة '+pretty(p.start):'لا ورد اليوم';
+    const ended=S.lastDay(p)<date;
+    const info=!p?'بانتظار رسم الخطة':ended&&!pages.length?'انتهت الخطة '+pretty(S.lastDay(p)):pages.length?ranges(pages):p===s.plans[0]&&p.start>date?'تبدأ الخطة '+pretty(p.start):'لا ورد اليوم';
     return `<article data-id="${s.id}" class="pupil">
     <div>${person(s.name)}<small>${esc(info)}</small></div>
-    <div class="coverage">${!p?'<b class="tag pending">بلا خطة</b>':pages.length?badge(state)+' <small>'+toAr(done)+' من '+toAr(pages.length)+'</small><div class="track"><i style="width:'+100*done/pages.length+'%"></i></div>':'<small>لا ورد اليوم</small>'}</div>
-    <div class="tools"><button data-do="plan" class="soft">${p?'تعديل الخطة':'تحديد الخطة'}</button><button data-do="log">السجل</button><button data-do="reset">تجديد الرمز</button></div></article>`;
+    <div class="coverage">${!p?'<b class="tag pending">بلا خطة</b>':pages.length?badge(state)+' <small>'+toAr(done)+' من '+toAr(pages.length)+'</small><div class="track"><i style="width:'+100*done/pages.length+'%"></i></div>':ended?'<b class="tag pending">انتهت الخطة</b>':'<small>لا ورد اليوم</small>'}</div>
+    <div class="tools"><button data-do="plan" class="soft">${!p?'رسم الخطة':ended?'رسم خطة جديدة':p.drawing?'الخطة':'رسم الخطة'}</button><button data-do="log">السجل</button><button data-do="reset">تجديد الرمز</button></div></article>`;
   }).join('')||'<div class="empty">'+(q||filter?'لا يوجد طلاب بهذه المواصفات.':'أضف طالبًا لتبدأ متابعة المراجعة.')+'</div>';
 }
 $('progressFilter').onchange=render;
 $('find').oninput=render;
-$('add').onclick=()=>editor();
+$('add').onclick=addStudent;
 $('list').onclick=async e=>{
   const action=e.target.dataset.do;
   if(!action)return;
   const s=students.find(x=>x.id===e.target.closest('article').dataset.id);
-  if(action==='plan')editor(s);
+  if(action==='plan')Planner.open(s);
   if(action==='log')historyFor(s);
   if(action==='reset'&&await ask('سيُلغى الرمز السابق وتُغلق جلسات '+s.name+'. هل تجدّد الرمز؟')){
     e.target.disabled=true;
@@ -42,60 +46,28 @@ $('list').onclick=async e=>{
     catch(err){toast(failure(err),'bad');e.target.disabled=false}
   }
 };
-function invite(name,code){
+function invite(name,code,added){
   openModal('رمز الدخول · '+name,`<p>احفظ الرمز الآن وأرسله إلى الطالب وحده. يمكنك تجديده عند فقده.</p>
-    <strong dir="ltr" class="secret">${esc(code)}</strong><button class="primary wide" id="copy">نسخ رسالة الدخول</button>`);
+    <strong dir="ltr" class="secret">${esc(code)}</strong><button class="primary wide" id="copy">نسخ رسالة الدخول</button>${added?'<button class="wide" id="drawNow">رسم الخطة</button>':''}`);
+  if(added)$('drawNow').onclick=()=>{closeModal();Planner.open(added)};
   $('copy').onclick=async()=>{
     try{await navigator.clipboard.writeText('مرحبًا '+name+'، هذا رابط وردك في مِرْداد\n'+location.origin+'/\nرمزك الخاص\n'+code);$('copy').textContent='نُسخت الرسالة'}
     catch{$('copy').textContent='انسخ الرمز الظاهر أعلاه'}
   };
 }
-function editor(s){
-  const p=s?.plans.at(-1)||{days:[0,1,2,3,4],hizbs:s?.hizbsMemorized||[],count:2,start:date};
-  const min=s?.log[date]?S.shift(date,1):date;
-  const buttons=(arr,selected,name)=>arr.map(([n,label])=>`<label><input type="checkbox" name="${name}" value="${n}" ${selected.includes(n)?'checked':''}><span>${label}</span></label>`).join('');
-  openModal(s?'تعديل خطة '+s.name:'إضافة طالب',`
-    <form id="editor">
-    <label>اسم الطالب<input id="pname" maxlength="60" required value="${esc(s?.name)}"></label>
-    <div class="line"><b>الأحزاب المحفوظة</b><button type="button" id="all">تحديد الكل</button></div>
-    <div class="choices hizbs">${buttons(S.hizbs.map((_,i)=>[i+1,toAr(i+1)]),p.hizbs,'hizbs')}</div>
-    <div class="pair"><label>عدد الأوجه يوميًا<input type="number" min="1" max="30" id="count" required value="${p.count}"></label>
-    <label>بدء الخطة<input type="date" id="start" required min="${min}" max="${S.shift(date,365)}" value="${p.start<min?min:p.start}"></label></div>
-    <b>أيام المراجعة</b><div class="choices days">${buttons(days.map((d,i)=>[i,d]),p.days,'days')}</div>
-    <p>تبدأ الدورة من أول المحفوظ بترتيب المصحف، وتُعاد بعد آخر وجه. قد يقلّ ورد اليوم الأخير.</p>
-    ${s?'<p>تحلّ الخطة الجديدة محلّ أي خطة مقبلة، وتبقى السجلات السابقة.</p>':''}
-    <div id="preview" class="summary" aria-live="polite"></div><p role="alert" id="issue"></p>
-    <button class="primary wide" id="save">اعتماد الخطة</button></form>`);
-  const selected=name=>new FormData($('editor')).getAll(name).map(Number);
-  const plan=()=>({hizbs:selected('hizbs'),days:selected('days'),count:+$('count').value,start:$('start').value});
-  function preview(){
-    const p=plan(),box=$('preview');
-    $('save').disabled=true;
-    $('all').textContent=p.hizbs.length===60?'مسح الاختيار':'تحديد الكل';
-    if(!S.valid(p)){box.textContent='اختر الأحزاب والأيام وحدّد المقدار والتاريخ لمعاينة الورد.';return}
-    const size=S.cycle(p).length;
-    if(p.count>size){box.textContent='يتجاوز المقدار اليومي عدد الأوجه المحفوظة.';return}
-    let d=p.start,html='<b>الدورة · '+toAr(size)+' وجهًا في '+toAr(Math.ceil(size/p.count))+' من أيام المراجعة</b>';
-    for(let i=0;i<3;d=S.shift(d,1)){
-      const pages=S.assignment(p,d);
-      if(pages.length){html+='<p>'+pretty(d)+' · '+ranges(pages)+'</p>';i++}
-    }
-    box.innerHTML=html;$('save').disabled=false;
-  }
-  $('all').onclick=()=>{
-    const check=selected('hizbs').length!==60;
-    document.querySelectorAll('[name=hizbs]').forEach(el=>el.checked=check);
-    preview();
-  };
-  $('editor').oninput=preview;preview();
+// يُضاف الطالب باسمه، ثم تُرسم خطته
+function addStudent(){
+  openModal('إضافة طالب','<form id="editor"><label>اسم الطالب<input id="pname" maxlength="60" required autocomplete="off"></label><p role="alert" id="issue"></p><button class="primary wide" id="save">إضافة الطالب</button></form>');
+  $('pname').focus();
   $('editor').onsubmit=async e=>{
     e.preventDefault();
-    const name=$('pname').value.trim();
+    const name=$('pname').value.trim(),known=new Set(students.map(s=>s.id));
     $('save').disabled=true;
     try{
-      const out=await api(s?'plan':'create',{name,plan:plan(),id:s?.id,...(!s&&classFilterId?{classId:classFilterId}:{})});
-      closeModal();$('find').value='';render();
-      if(out.code)invite(name,out.code);else toast('حُفظت الخطة','ok');
+      const out=await api('create',{name,...(classFilterId?{classId:classFilterId}:{})});
+      const added=students.find(s=>!known.has(s.id));
+      closeModal();$('find').value='';$('progressFilter').value='';render();
+      invite(name,out.code,added);
     }catch(err){if($('issue')){$('issue').textContent=failure(err);$('save').disabled=false}}
   };
 }

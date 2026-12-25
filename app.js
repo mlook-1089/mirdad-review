@@ -1,8 +1,8 @@
 /* ============ حالة التشغيل ============ */
-let asrWorker = null;
-let recorder = null, stream = null, chunks = [], start = 0, timer = null;
-let audioCtx = null, analyser = null, raf = null, recording = false, busy = false;
+let asrWorker = null, stream = null, audioCtx = null;
 let liveState = null, liveSource = null, liveCapture = null, liveSink = null;
+let recording = false, busy = false, ticker = null;
+const LIMIT = 600, WARN_AT = 540; // Seconds; the worker stops at the same limit.
 /* ============ Confetti ============ */
 function confetti() {
   const wrap = document.createElement('div');
@@ -22,137 +22,205 @@ function confetti() {
   setTimeout(() => wrap.remove(), 3500);
 }
 
-/* ============ المحرك الصوتي — كما كان ============ */
+/* ============ المحرك الصوتي ============ */
+const ENGINE_FAILED = 'تعذّر تشغيل محرك التسميع على هذا الجهاز.';
+// Browser exceptions are English; the student only ever sees a sentence of ours.
+const arabic = (message, fallback = ENGINE_FAILED) => /[\u0621-\u064A]/.test(message || '') && !/[a-z]{3}/i.test(message) ? message : fallback;
 function ensureWorker() {
-  if (!window.Worker) throw Error('المتصفح لا يدعم تشغيل محرك التحليل.');
   if (asrWorker) return asrWorker;
-  const worker = new Worker('asr-worker.js?v=31');
-  asrWorker = worker;
+  const worker = asrWorker = new Worker('asr-worker.js?v=44');
   worker.onmessage = e => {
     if (worker !== asrWorker) return;
-    const msg = e.data;
-    if (msg.type === 'progress') {
-      if (liveState && !liveState.done) updateInitBar(msg.message, msg.n, msg.total);
+    const msg = e.data, st = liveState;
+    if (!st || st.done) return;
+    if (msg.type === 'progress') { onEngineProgress(st, msg); return; }
+    if (!msg.type?.startsWith('live-') || st.id !== msg.id) return;
+    st.touched = Date.now();
+    if (msg.type === 'live-ready') { engineReady(st); return; }
+    if (msg.type === 'live-level') { onLevel(st, msg.state); return; }
+    if (msg.type === 'live-update') {
+      st.latest = msg;
+      if (st.ending) finalProgress(st, msg.queued);
+      else followPages(st, msg);
       return;
     }
-    if (msg.type?.startsWith('live-')) {
-      const st = liveState; if (!st || st.id !== msg.id || st.done) return;
-      if (msg.type === 'live-ready') { st.ready = true; hideInit(); setLiveBadge('مباشر', 'ok'); return; }
-      if (msg.type === 'live-update') { st.latest = msg; if (!st.finalizing) followPages(st,msg); return; }
-      if (msg.type === 'live-result') { st.latest = msg; settleLive(st, msg); return; }
-      if (msg.type === 'live-error') { settleLive(st, { error: msg.message || 'تعذر التحليل.' }); return; }
-    }
+    if (msg.type === 'live-result') { st.latest = msg; settleLive(st, msg); return; }
+    if (msg.type === 'live-error') settleLive(st, { error: arabic(msg.message), code: msg.code || 'infer' });
   };
-  worker.onerror = () => { if (worker !== asrWorker) return; resetWorker('تعذر تشغيل المحرك المحلي.'); };
+  worker.onerror = e => { e.preventDefault?.(); if (worker === asrWorker) resetWorker(liveState?.ready ? 'توقّف محرك التسميع فجأة.' : ENGINE_FAILED); };
   return worker;
 }
 function resetWorker(reason) {
-  const w = asrWorker; asrWorker = null; if (w) w.terminate();
-  if (liveState && !liveState.done) settleLive(liveState, { error: reason });
+  const w = asrWorker; asrWorker = null; w?.terminate();
+  if (reason && liveState && !liveState.done) settleLive(liveState, { error: reason, code: 'infer' });
 }
-function updateInitBar(label, n = null, total = null) {
+function settleLive(st, value) {
+  if (st.done) return;
+  st.done = true; st.resolve(value);
+  if (!value.error) return;
+  // A failed engine may be unusable; the next attempt starts a fresh one.
+  if (value.code !== 'limit') resetWorker();
+  if (recording && !st.ending) stopSession(st, value.code === 'limit' ? 'limit' : 'error');
+}
+function showInit(label, pct = null) {
   $('initPanel').hidden = false;
-  $('initLabel').textContent = label + (n != null && total ? ' (' + Math.round(n / total * 100) + '%)' : '');
-  $('initBar').style.width = (n != null && total ? Math.round(n / total * 100) : 15) + '%';
+  $('initLabel').textContent = label;
+  $('initBar').style.width = (pct ?? 15) + '%';
 }
 function hideInit() { $('initPanel').hidden = true; }
-function setLiveBadge(label, kind = '') {
-  const el = $('liveBadge'); el.textContent = label; el.className = 'u-pill' + (kind ? ' ' + kind : '');
+function finalProgress(st, queued) {
+  if (!(queued >= 0)) return;
+  st.backlog = Math.max(st.backlog || 0, queued + 1);
+  showInit('يتحقق من تلاوتك…', Math.round(100 * (1 - queued / st.backlog)));
+}
+// A real download can take minutes: hold the recitation until the engine is ready.
+// Loading an engine already on the device takes seconds, and the worker keeps the audio.
+function onEngineProgress(st, msg) {
+  if (st.ready || st.ending || msg.stage !== 'download' || msg.n == null || !msg.total) return;
+  const pct = Math.min(100, Math.round(100 * msg.n / msg.total));
+  if (!st.hold) {
+    st.hold = true; st.accepting = false;
+    if (recording) showHold();
+  }
+  showInit('انتظر قبل القراءة · يُنزَّل المحرك أول مرة ' + toAr(pct) + '٪', pct);
+}
+function showHold() {
+  document.body.classList.add('controls');
+  $('recordBtn').classList.add('hold');
+  $('action').textContent = 'إلغاء';
+  $('recordBtn').setAttribute('aria-label', 'إلغاء التسميع');
+  $('timer').textContent = '';
+  paint();
+}
+function engineReady(st) {
+  st.ready = true; hideInit();
+  if (st.hold) {
+    st.hold = false;
+    if (recording) { setMicRecording(); st.lastPcm = Date.now(); st.accepting = !st.broken; navigator.vibrate?.(40); }
+    flash(st, 'المحرك جاهز · ابدأ القراءة');
+  }
+  paint();
 }
 
-function followPages(st,msg,final=false){
-  if(msg?.error||!msg?.text)return msg;
-  const words=QuranMatch.words(msg.text);
-  const remaining={...msg,text:words.slice(st.offset).join(' ')};
-  while(remaining.text&&position>=0&&position+1<assignment.pages.length){
-    const split=QuranMatch.splitPage(st.planFull,remaining);
-    if(!split)break;
-    const finished=st.plan;
-    const row={student:currentStudentId,status:split.result.status,result:split.result};
-    st.writes=st.writes.then(async()=>{
-      if(await saveResult(row,finished)){
-        assignment=S.status(students[0],date);
-        showDailyRange();
-        $('remaining').textContent=toAr(assignment.done)+' من '+toAr(assignment.pages.length);
-        $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
-      }
-    }).catch(()=>toast('تعذّر حفظ الوجه. راجع السجل.','bad'));
-    st.offset+=split.consumed;
-    remaining.text=split.rest;
-    const next=assignment.pages[position+1];
+/* ============ متابعة الأوجه ============ */
+// The part of the engine's text that belongs to the current page, with its own confidence.
+function sliceSnapshot(msg, offset = 0) {
+  const words = QuranMatch.words(msg.text);
+  const conf = Array.isArray(msg.wordConf) ? msg.text.split(' ').flatMap((w, i) => QuranMatch.words(w).map(() => msg.wordConf[i])) : [];
+  const out = { ...msg, text: words.slice(offset).join(' '), wordConf: undefined };
+  if (!words.length || conf.length !== words.length) return out;
+  out.wordConf = conf.slice(offset);
+  out.letters = 0; out.confidence = 0;
+  words.slice(offset).forEach((w, i) => { out.letters += w.length; out.confidence += w.length * out.wordConf[i]; });
+  if (out.letters) out.confidence /= out.letters;
+  return out;
+}
+// Ayahs verified earlier today on an incomplete page, by position in the page.
+const attempts = new Map();
+const attemptKey = plan => [currentStudentId, plan.date, plan.plan, plan.page].join('/');
+const credit = items => items?.filter(v => v?.status === 'matched').length || 0;
+function remember(plan, result) {
+  if (result.status === 'complete') attempts.delete(attemptKey(plan));
+  else if (result.status === 'incomplete' && credit(result.items)) attempts.set(attemptKey(plan), result.items);
+}
+const missingFrom = items => items.findIndex(v => v?.status !== 'matched');
+function setPage(st, plan, prior = null, resume = false) {
+  st.plan = plan; st.prior = prior; st.resumed = resume; st.snap = st.final = null; st.doneAt = 0;
+  st.full = QuranHelpers.materializePlan(plan);
+  st.base = resume ? missingFrom(prior) : 0;
+  st.planFull = st.base ? QuranHelpers.materializePlan({ ...plan, start: st.full.coords[st.base] }) : st.full;
+}
+// Join this attempt with the ayahs verified earlier. An ayah counts only if one attempt heard it.
+function joinPrior(st, result) {
+  if (!st.prior) return result;
+  const heard = ['complete', 'incomplete'].includes(result.status) ? result.items : [];
+  const items = st.full.verses.map((verse, i) => {
+    const now = heard[i - st.base], old = st.prior[i];
+    if (now?.status === 'matched' || !old) return now || { ...st.prior[i], verse };
+    return old.status === 'matched' || old.matched > (now?.matched || 0) ? old : now || old;
+  });
+  const verified = credit(items), total = items.length;
+  const words = items.reduce((n, v) => n + v.count, 0);
+  const got = items.reduce((n, v) => n + (v.status === 'matched' ? v.count : v.matched), 0);
+  const complete = verified === total;
+  return { ...result, items, verified, total, complete, status: complete ? 'complete' : 'incomplete',
+    pct: complete ? 100 : Math.min(99, Math.round(100 * got / words)),
+    reason: complete || heard.length ? '' : result.reason };
+}
+function verifyPage(st, snap, boundary) {
+  let result;
+  try {
+    result = QuranMatch.verify(st.planFull, snap.text, snap.confidence, [st.planFull], { letters: snap.letters, boundary });
+  } catch {
+    result = { status: 'unverified', reason: 'تعذّرت مطابقة هذه التلاوة بالوجه. أعد التسميع.', pct: 0, verified: 0, total: st.planFull.verses.length, items: [] };
+  }
+  return joinPrior(st, result);
+}
+function showProgress() {
+  assignment = ward();
+  showDailyRange();
+  showMeter();
+}
+function followPages(st, msg, final = false) {
+  let snap = sliceSnapshot(msg, st.offset);
+  while (snap.text && position >= 0 && position + 1 < assignment.pages.length) {
+    const next = assignment.pages[position + 1];
+    const split = QuranMatch.splitPage(st.planFull, snap, QuranHelpers.materializePlan(next));
+    if (!split) break;
+    const page = st.plan, result = joinPrior(st, split.result);
+    remember(page, result);
+    const body = resultBody(result, page);
+    st.unsaved.add(body);
+    st.writes = st.writes.then(async () => {
+      if (await saveResult(body)) showProgress();
+    }).catch(() => toast('تعذّر حفظ الوجه. راجع السجل.', 'bad')).finally(() => st.unsaved.delete(body));
+    st.offset += split.consumed; st.turned++;
+    snap = sliceSnapshot(msg, st.offset);
     prepare(next.page);
-    rail.scrollTo({left:-(next.page-1)*rail.clientWidth,behavior:'instant'});
+    rail.scrollTo({ left: -(next.page - 1) * rail.clientWidth, behavior: 'instant' });
     displayPage(next.page);
-    st.plan=active;
-    st.planFull=QuranHelpers.materializePlan(active);
+    setPage(st, active, attempts.get(attemptKey(active)));
     savePlace(active.start);
-    if(row.status==='incomplete')toast('انتقلت للوجه التالي. بقي نقص في الوجه السابق.');
+    if (result.status === 'incomplete') toast('انتقلت للوجه التالي. بقي نقص في الوجه السابق.');
+    if (result.status === 'unverified') toast('انتقلت للوجه التالي. لم يتضح الوجه السابق، فأعد تسميعه لاحقًا.');
   }
-  if(!final)renderLive(st,remaining);
-  return remaining;
+  st.snap = snap;
+  if (!final) { renderLive(st, snap); checkDone(st, snap); }
+  return snap;
 }
-function renderLive(st, msg = null) {
-  $('livePanel').hidden = false;
-  const plan = st.planFull;
-  const total = plan.verses.length;
-  let verified = 0, items = [], alignmentOk = false;
-  if (msg && msg.letters >= 3 && msg.confidence >= 0.72) {
-    try {
-      const m = QuranMatch.align(plan, msg.text);
-      verified = m.verified; items = m.items; alignmentOk = true;
-    } catch (e) {}
+// The last page, or the last gap of a continued page, ends the session by itself.
+function checkDone(st, snap) {
+  if (st.doneAt || !snap.text) return;
+  const last = position === assignment.pages.length - 1;
+  if (!last && !st.resumed) return;
+  const ended = last && QuranMatch.finished?.(st.planFull, snap);
+  const result = ended ? joinPrior(st, ended.result) : st.resumed ? verifyPage(st, snap, false) : null;
+  if (result?.status !== 'complete') return;
+  st.final = result; st.doneAt = Date.now(); st.doneCap = ended ? 6000 : 25000;
+  paint();
+}
+function renderLive(st, snap = null) {
+  let items = [];
+  if (snap?.letters >= 3 && snap.confidence >= .72) {
+    try { items = QuranMatch.align(st.planFull, snap.text).items; } catch {}
   }
-  const percent = Math.round(100 * verified / Math.max(1, total));
-  $('livePercent').textContent = percent + '%';
-  $('liveCount').textContent = toAr(verified) + ' من ' + toAr(total) + ' آيات';
-  $('liveBar').style.width = percent + '%';
-  $('livePanel').className = 'live-card' + (percent >= 90 ? ' ok' : percent >= 40 ? ' warn' : percent > 0 ? ' bad' : '');
-  if (msg) $('liveDetail').textContent = 'حُلّل ' + toAr(msg.chunks) + ' مقطع — يتحدث عند الوقفات.';
-  // Mushaf dock: grade + error count mirror the alignment while recording
-  if ($('mushafCard')?.classList.contains('mus-live')) {
-    $('musGrade').textContent = 'د\u00A0' + toAr(percent);
-    const missing = Math.max(0, total - verified);
-    $('musCountError').textContent = toAr(missing);
-    // Verses not yet reached count as "تنبيه" (soft) once the student is actively past them:
-    // we approximate this as (verified + current) vs total – the gap outside the heard window.
-    $('musCountAlert').textContent = toAr(Math.max(0, total - verified - (alignmentOk ? 1 : 0)));
-  }
-
-  // Highlight verses in mushaf
-  if (alignmentOk) {
-    const highlighted = {};
-    items.forEach((v, i) => {
-      if (v.status === 'matched') highlighted[i] = 'matched';
-      else if (v.status === 'partial') highlighted[i] = 'partial';
-    });
-    // Mark the first unmatched verse as "current"
-    const firstUnmatched = items.findIndex(v => v.status !== 'matched');
-    if (firstUnmatched >= 0 && items.slice(0, firstUnmatched).some(v => v.status === 'matched')) {
-      highlighted[firstUnmatched] = 'current';
-    }
-    const last=items.findLastIndex(item=>item.status==='matched'||item.status==='partial');
-    if(last>=0)savePlace(plan.coords[last]);
-    updateMushafHighlight(highlighted);
-  }
+  const states = st.full.coords.map((_, i) => st.prior?.[i]?.status === 'matched' ? 'matched' : items[i - st.base]?.status || 'missing');
+  st.verified = states.filter(v => v === 'matched').length;
+  const next = states.findIndex(v => v !== 'matched');
+  const highlights = {};
+  states.forEach((state, i) => {
+    const mark = i === next && next > 0 ? 'current' : state === 'missing' ? '' : state;
+    if (mark) highlights[coordKey(st.full.coords[i])] = mark;
+  });
+  mushafState.highlights = highlights;
+  MushafView.applyHighlights($('mushafStage'), highlights);
+  const last = items.findLastIndex(v => v.status !== 'missing');
+  if (last >= 0) savePlace(st.planFull.coords[last]);
+  paint();
 }
 
 /* ============ عارض المصحف QCF ============ */
 const mushafState = { highlights: {} };
-
-// مؤقّت شريط المصحف — يبدأ مع التسجيل ويتوقف عند الحفظ
-let _musTimerId = 0, _musTimerStart = 0;
-function _fmtTime(s) { const m = Math.floor(s / 60), r = s % 60; return toAr(String(m).padStart(2, '0')) + ':' + toAr(String(r).padStart(2, '0')); }
-function startMushafTimer() {
-  stopMushafTimer();
-  _musTimerStart = Date.now();
-  const tick = () => { const s = Math.floor((Date.now() - _musTimerStart) / 1000); const t = $('musTime'); if (t) t.textContent = _fmtTime(s); };
-  tick();
-  _musTimerId = setInterval(tick, 500);
-}
-function stopMushafTimer() {
-  if (_musTimerId) { clearInterval(_musTimerId); _musTimerId = 0; }
-  $('musTimer')?.classList.remove('running');
-}
 
 // Keep the whole book in reading order, with a moving window of rendered pages.
 const bookPages=S.cycle({hizbs:Array.from({length:60},(_,i)=>i+1)});
@@ -166,6 +234,9 @@ const sheets=bookPages.map(v=>{
 });
 let pageNumber=0,scrollFrame,resizeTimer;
 const readyPages=new Set();
+// The text marks open tanween with code points that Amiri Quran draws as boxes or other signs.
+const TANWEEN={'\u0657':'\u064B','\u065E':'\u064C','\u0656':'\u064D'};
+const drawable=text=>text.replace(/[\u0656\u0657\u065E]/g,c=>TANWEEN[c]);
 function prepare(p){
   const sheet=sheets[p-1];
   if(!sheet||readyPages.has(p))return;
@@ -177,7 +248,7 @@ function prepare(p){
   body.innerHTML='<div class="plain">'+verses.map(a=>
     (a.a===1?'<div class="chapter">سورة '+QuranHelpers.surahName(a.s)+'</div>'+
      (a.s!==1&&a.s!==9?'<div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':''):'')+
-    '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(a.text)+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div>';
+    '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(drawable(a.text))+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div>';
   const exact=document.createElement('div');
   exact.className='mushaf-stage preparing';
   exact.setAttribute('aria-hidden','true');
@@ -213,13 +284,17 @@ function displayPage(p){
   if(previous!==p)savePlace(assignment.pages.find(v=>v.page===p)?.start||bookPages[p-1].start);
   position=assignment.pages.findIndex(v=>v.page===p);
   const v=assignment.pages[position];
-  active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
+  active=v?{...v,range:label(v),date,plan:free?free.id:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('sheetNumber').textContent='ص '+toAr(p);
   $('restLabel').hidden=!!assignment.pages.length;
-  $('restLabel').textContent=students[0].plans.length?'اليوم راحة':'قراءة حرة';
+  $('restLabel').textContent=S.upcoming(students[0],date)?'اليوم راحة':'قراءة حرة';
   $('recordBtn').hidden=!active;
-  $('backToPlan').hidden=!!active||!assignment.pages.length;
-  if(!recording)$('action').textContent=assignment.results[p]?.status==='complete'?'إعادة التسميع':'بدء التسميع';
+  $('freeBtn').hidden=!!active;
+  $('history').hidden=!!free;
+  $('backToPlan').hidden=!free&&(!!active||!assignment.pages.length);
+  $('backToPlan').textContent=free&&!planned().pages.length?'خروج':'وردي';
+  $('backToPlan').setAttribute('aria-label',free?'إنهاء التسميع الحر':'العودة إلى وردي');
+  if(!recording)idleLabel();
   $('musPrev').disabled=p===1;
   $('musNext').disabled=p===604;
   $('currentResult').hidden=true;
@@ -259,6 +334,7 @@ function armDismiss(){
   },4500);
 }
 function toggleControls(){
+  if(liveState?.hold)return;
   if(recording||!locked()){
     const shown=document.body.classList.toggle('controls');
     if(!shown)$('currentResult').hidden=true;
@@ -266,11 +342,31 @@ function toggleControls(){
   armDismiss();
 }
 rail.onclick=e=>{
+  if(Listen.tap(e.target))return;
   const word=e.target.closest('.ms-seg');
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
   toggleControls();
 };
 $('indexOpen').onclick=openIndex;
+$('freeOpen').onclick=$('freeBtn').onclick=openFree;
+$('restartPage').onclick=()=>{closeModal();startRecitation()};
+// آخر خطة مرسومة، ولو لم يحن أول أيامها
+const drawnPlan=()=>{const p=students[0].plans.at(-1);return p?.drawing&&{...p.drawing,name:students[0].name,circle:students[0].circle}};
+$('planOpen').onclick=async()=>{
+  const plan=drawnPlan();
+  closeModal();
+  openModal(plan.title,'<p class="note" id="planState" role="status">جارٍ رسم الخطة…</p>',armDismiss);
+  try{
+    const file=await PlanImage.file(plan),state=$('planState');
+    if(!state)return;
+    const src=URL.createObjectURL(file);
+    $('modalBody').innerHTML='<img id="planImage" alt="صورة الخطة"><div class="tools"><button class="primary" id="planShare">مشاركة</button><button id="planSave">تحميل الصورة</button></div>';
+    $('planImage').src=src;
+    modalOnClose=()=>{URL.revokeObjectURL(src);armDismiss()};
+    $('planShare').onclick=()=>PlanImage.share(file,plan.title);
+    $('planSave').onclick=()=>PlanImage.save(file);
+  }catch{if($('planState'))$('planState').textContent='تعذّر رسم الصورة. أعد المحاولة.'}
+};
 $('resumeVerse').onclick=()=>{const v=readPlace();if(v)jump(v)};
 const dock=document.querySelector('.dock');
 dock.addEventListener('pointerenter',()=>clearTimeout(idleTimer));
@@ -282,7 +378,9 @@ $('more').onclick=()=>{
   const place=readPlace();
   $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
   $('resumeVerse').disabled=!place;
-  openModal('وردي', '',()=>{
+  $('planOpen').hidden=!drawnPlan();
+  $('restartPage').hidden=!canResume();
+  openModal(free?'تسميع حر':'وردي', '',()=>{
     $('optionsHome').append(options);
     armDismiss();
   });
@@ -295,7 +393,7 @@ $('more').onclick=()=>{
 };
 $('musPrev').onclick=()=>{closeModal();stepMushaf(-1)};
 $('musNext').onclick=()=>{closeModal();stepMushaf(1)};
-$('backToPlan').onclick=()=>goToPage((assignment.todo[0]||assignment.pages[0]).page);
+$('backToPlan').onclick=()=>free?leaveFree():goToPage((assignment.todo[0]||assignment.pages[0]).page);
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
@@ -304,364 +402,527 @@ document.addEventListener('keydown',e=>{
 });
 
 
-function updateMushafHighlight(hl) {
-  // Live alignment: `hl` is keyed by verse index within the plan's verses array.
-  const plan = QuranHelpers.materializePlan(current().plan);
-  const byCoord = {};
-  Object.keys(hl).forEach(i => {
-    const v = plan.coords[+i]; if (!v) return;
-    byCoord[v.s + ':' + v.a] = hl[i];
-  });
-  mushafState.highlights = byCoord;
-  MushafView.applyHighlights($('mushafStage'),byCoord);
-}
-
-function settleLive(st, value) { if (st.done) return; st.done = true; st.value = value; st.resolve(value); }
-
-function startLiveRecognition(plan) {
+/* ============ التقاط الصوت ============ */
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function startLiveRecognition(plan, prior) {
   const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
   let resolve; const promise = new Promise(r => resolve = r);
-  const planFull = QuranHelpers.materializePlan(plan);
-  const st = { id, plan, planFull, offset:0, writes:Promise.resolve(), promise, resolve, done: false, ready: false, latest: null, accepting: false, finalizing: false, resampler: null, capture: 'none', flushResolve: null };
-  liveState = st;
-  updateInitBar('تهيئة محرك المطابقة…');
-  setLiveBadge('تهيئة', '');
-  try { const w = ensureWorker(); w.postMessage({ type: 'live-start', id }); }
-  catch (e) { settleLive(st, { error: e.message }); }
+  const st = liveState = { id, promise, resolve, offset: 0, turned: 0, seconds: 0, writes: Promise.resolve(), unsaved: new Set() };
+  setPage(st, plan, prior, !!prior);
+  try { ensureWorker().postMessage({ type: 'live-start', id }); }
+  catch { settleLive(st, { error: ENGINE_FAILED, code: 'load' }); }
   return st;
 }
-
 function sendPcm(st, samples) {
-  if (!st || st !== liveState || st.done || !st.accepting || !st.resampler) return;
-  const out = st.resampler.push(samples);
-  if (out.length) { try { asrWorker?.postMessage({ type: 'live-chunk', id: st.id, pcm: out.buffer }, [out.buffer]); } catch (e) { resetWorker('تعذر تمرير الصوت.'); } }
+  if (st !== liveState || st.done) return;
+  st.lastPcm = Date.now(); st.dead = 0;
+  if (!st.accepting) return;
+  let sum = 0; for (const v of samples) sum += v * v;
+  const rms = Math.sqrt(sum / (samples.length || 1));
+  st.peak = Math.max(rms, (st.peak || 0) * .98);
+  if (rms > Math.max(.004, st.peak * .15)) st.voiceAt = Date.now();
+  $('recState').style.setProperty('--l', Math.min(1, Math.sqrt(rms) * 2.4).toFixed(2));
+  st.seconds += samples.length / audioCtx.sampleRate; // The timer counts only audio that was kept.
+  post(st, st.resampler.push(samples));
 }
-
-async function startCapture(st, mediaStream) {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (st.done) return false;
-  if (!AC) { settleLive(st, { error: 'الصوت المباشر غير مدعوم.' }); return false; }
-  try {
-    audioCtx = new AC();
-    liveSource = audioCtx.createMediaStreamSource(mediaStream);
-    analyser = audioCtx.createAnalyser(); analyser.fftSize = 128; liveSource.connect(analyser);
-    liveSink = audioCtx.createGain(); liveSink.gain.value = 0; liveSink.connect(audioCtx.destination);
-    st.resampler = new LiveAudio.Resampler(audioCtx.sampleRate);
-    if (audioCtx.audioWorklet && window.AudioWorkletNode) {
-      try {
-        await Promise.race([
-          audioCtx.audioWorklet.addModule('capture-worklet.js?v=31'),
-          new Promise((_, reject) => setTimeout(() => reject(Error('worklet timeout')), 5000))
-        ]);
-        liveCapture = new AudioWorkletNode(audioCtx, 'mirdad-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-        liveCapture.port.onmessage = e => {
-          if (e.data?.type === 'pcm') sendPcm(st, new Float32Array(e.data.data));
-          else if (e.data?.type === 'flushed' && st.flushResolve) { st.flushResolve(); st.flushResolve = null; }
-        };
-        st.capture = 'worklet';
-      } catch (e) { liveCapture = null; }
-    }
-    if (!liveCapture && audioCtx.createScriptProcessor) {
-      liveCapture = audioCtx.createScriptProcessor(4096, 1, 1);
-      liveCapture.onaudioprocess = e => { sendPcm(st, e.inputBuffer.getChannelData(0)); e.outputBuffer.getChannelData(0).fill(0); };
-      st.capture = 'script';
-    }
-    if (!liveCapture) throw Error('التقاط الصوت غير مدعوم.');
-    liveSource.connect(liveCapture); liveCapture.connect(liveSink);
-    if (audioCtx.state === 'suspended') await Promise.race([audioCtx.resume(), new Promise(r => setTimeout(r, 1500))]);
-    if (audioCtx.state !== 'running') throw Error('قناة الصوت لم تبدأ.');
-    return true;
-  } catch (e) {
-    if (!st.done) { resetWorker(e.message); settleLive(st, { error: e.message }); }
-    return false;
+function post(st, out) {
+  if (out.length) asrWorker?.postMessage({ type: 'live-chunk', id: st.id, pcm: out.buffer }, [out.buffer]);
+}
+function micMessage(e) {
+  if (!window.isSecureContext) return 'المتصفح يمنع الميكروفون في الروابط غير الآمنة. افتح المنصة برابط يبدأ بـ https.';
+  switch (e?.name) {
+    case 'NotAllowedError': case 'SecurityError': return 'الميكروفون محجوب عن المنصة. اسمح به من إعدادات الموقع في المتصفح، ثم أعد المحاولة.';
+    case 'NotFoundError': case 'OverconstrainedError': return 'لا يوجد ميكروفون متصل بهذا الجهاز. صِل ميكروفونًا ثم أعد المحاولة.';
+    case 'NotReadableError': case 'AbortError': return 'الميكروفون مشغول بتطبيق آخر أو مكالمة. أغلقها ثم أعد المحاولة.';
+    case 'NotSupportedError': return 'هذا المتصفح لا يدعم التسميع. افتح المنصة في متصفح سفاري أو كروم المحدّث.';
+    default: return 'تعذّر تشغيل الميكروفون. أعد المحاولة، أو أغلق المتصفح وافتحه من جديد.';
   }
 }
-
-async function finishCapture(st) {
-  if (!st) return null;
-  st.finalizing = true;
-  if (st.done) { st.accepting = false; return st.value; }
-  updateInitBar('التحقق النهائي من التسميع…');
-  if (st.capture === 'worklet' && liveCapture?.port) {
-    await new Promise(resolve => {
-      const t = setTimeout(() => { st.flushResolve = null; resolve(); }, 400);
-      st.flushResolve = () => { clearTimeout(t); resolve(); };
-      try { liveCapture.port.postMessage({ type: 'flush' }); } catch (e) { clearTimeout(t); resolve(); }
-    });
-  }
-  if (st.resampler && st.accepting) {
-    const out = st.resampler.flush();
-    if (out.length) { try { asrWorker?.postMessage({ type: 'live-chunk', id: st.id, pcm: out.buffer }, [out.buffer]); } catch (e) {} }
-  }
-  st.accepting = false;
-  try { asrWorker?.postMessage({ type: 'live-stop', id: st.id }); } catch (e) { settleLive(st, { error: e.message }); }
-  let timeout;
-  const result = await Promise.race([st.promise, new Promise(r => { timeout = setTimeout(() => { resetWorker('لم يكتمل التحليل.'); r({ error: 'تجاوز التحقق الحد الزمني.' }); }, 120000); })]);
-  clearTimeout(timeout);
-  return result;
+async function openMic() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.Worker || !(window.AudioContext || window.webkitAudioContext))
+    throw Object.assign(Error('unsupported'), { name: 'NotSupportedError' });
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
 }
-
-function cancelLive() {
-  const st = liveState;
-  if (st && !st.done) { try { asrWorker?.postMessage({ type: 'live-cancel', id: st.id }); } catch (e) {} settleLive(st, { error: 'أُلغي التسميع.' }); }
-  liveState = null; $('livePanel').hidden = true; hideInit();
+function attachMic(st, fresh) {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = fresh;
+  liveSource?.disconnect();
+  liveSource = audioCtx.createMediaStreamSource(fresh);
+  liveSource.connect(liveCapture);
+  const track = fresh.getAudioTracks()[0];
+  const mine = () => stream === fresh;
+  track.addEventListener('ended', () => { if (mine()) { breakAudio(st, 'mic'); recover(st); } });
+  track.addEventListener('mute', () => setTimeout(() => { if (mine() && track.muted) breakAudio(st, 'audio'); }, 700));
+  track.addEventListener('unmute', () => { if (mine()) recover(st); });
 }
-
-function stopCaptureGraph() {
-  if (liveCapture) { try { liveCapture.disconnect(); } catch (e) {} if (liveCapture.port) { liveCapture.port.onmessage = null; try { liveCapture.port.close(); } catch (e) {} } if ('onaudioprocess' in liveCapture) liveCapture.onaudioprocess = null; liveCapture = null; }
-  if (liveSource) { try { liveSource.disconnect(); } catch (e) {} liveSource = null; }
-  if (liveSink) { try { liveSink.disconnect(); } catch (e) {} liveSink = null; }
-}
-
-/* ============ النتيجة النهائية ============ */
-async function finalize(liveData, plan, studentId, duration) {
-  busy = true;
-  const planFull = QuranHelpers.materializePlan(plan);
-  const r = {
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-    student: studentId,
-    planId: plan.id || (plan.start ? plan.start.s + ':' + plan.start.a + '→' + plan.end.s + ':' + plan.end.a : 'custom'),
-    planTitle: planFull.title,
-    range: planFull.range,
-    created: Date.now(),
-    duration,
-    status: 'unverified',
-    result: null
-  };
-  if (liveData && !liveData.error && liveData.text) {
+async function startCapture(st, fresh) {
+  const ctx = audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  liveSink = ctx.createGain(); liveSink.gain.value = 0; liveSink.connect(ctx.destination);
+  st.resampler = new LiveAudio.Resampler(ctx.sampleRate);
+  if (ctx.audioWorklet && window.AudioWorkletNode) {
     try {
-      r.result = QuranMatch.verify(planFull, liveData.text, liveData.confidence, [planFull], { letters: liveData.letters });
-      r.result.text = liveData.text;
-      r.status = r.result.status;
-    } catch (e) {
-      r.result = { status: 'unverified', reason: 'تعذر تطبيق المطابقة: ' + e.message, pct: null, verified: null, total: planFull.verses.length };
-    }
-  } else {
-    r.result = { status: 'unverified', reason: liveData?.error || 'لم يتعرف المحرك على صوت كافٍ.', pct: null, verified: null, total: planFull.verses.length };
+      await Promise.race([ctx.audioWorklet.addModule('capture-worklet.js?v=44'), wait(5000).then(() => { throw Error('worklet timeout'); })]);
+      liveCapture = new AudioWorkletNode(ctx, 'mirdad-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      liveCapture.port.onmessage = e => {
+        if (e.data?.type === 'pcm') sendPcm(st, new Float32Array(e.data.data));
+        else if (e.data?.type === 'flushed') st.flushed?.();
+      };
+    } catch { liveCapture = null; }
   }
+  if (!liveCapture) {
+    liveCapture = ctx.createScriptProcessor(4096, 1, 1);
+    liveCapture.onaudioprocess = e => { sendPcm(st, e.inputBuffer.getChannelData(0)); e.outputBuffer.getChannelData(0).fill(0); };
+  }
+  liveCapture.connect(liveSink);
+  attachMic(st, fresh);
+  if (ctx.state !== 'running') await Promise.race([ctx.resume(), wait(1500)]);
+  if (ctx.state !== 'running') throw Error('audio');
+  ctx.onstatechange = () => {
+    if (ctx !== audioCtx || st.paused || st.ending) return;
+    if (ctx.state === 'running') recover(st); else breakAudio(st, 'audio');
+  };
+}
+function stopCapture() {
+  if (liveCapture?.port) { liveCapture.port.onmessage = null; liveCapture.port.close(); }
+  if (liveCapture && 'onaudioprocess' in liveCapture) liveCapture.onaudioprocess = null;
+  for (const node of [liveCapture, liveSource, liveSink]) try { node?.disconnect(); } catch {}
+  liveCapture = liveSource = liveSink = null;
+  const ctx = audioCtx, old = stream; audioCtx = stream = null;
+  old?.getTracks().forEach(t => t.stop());
+  ctx?.close().catch(() => {});
+}
 
+/* ============ الانقطاع والإيقاف المؤقت ============ */
+// A call, a removed headset or a suspended page: stop counting, say so, and try to come back.
+function breakAudio(st, why) {
+  if (st !== liveState || !recording || st.ending || st.paused) return;
+  if (st.broken !== why) { st.broken = why; st.askedMic = false; }
+  st.accepting = false;
+  document.body.classList.add('controls');
+  paint();
+}
+async function recover(st, tapped = false) {
+  if (!st.broken || st.recovering || st !== liveState || st.ending || st.paused) return;
+  st.recovering = true;
   try {
-
-    const saved=await saveResult(r,plan);
-    showCurrent(r);
-    if(saved) afterResult(r);
-    // Freeze the mushaf highlighting on the final per-verse status
-    if (r.result?.items) {
-      const final = {};
-      r.result.items.forEach((item,i) => { const v=planFull.coords[i];
-        final[v.s + ':' + v.a] = item.status;
-      });
-      const last=r.result.items.findLastIndex(v=>v.status==='matched'||v.status==='partial');
-      if(last>=0&&liveData.confidence>=.72)savePlace(planFull.coords[last]);
-      mushafState.highlights = final;
-      MushafView.applyHighlights($('mushafStage'), final);
+    let track = stream?.getAudioTracks()[0];
+    if (!track || track.readyState === 'ended') {
+      if (st.askedMic && !tapped) return;
+      st.askedMic = true;
+      const fresh = await openMic();
+      if (st !== liveState || st.ending) { fresh.getTracks().forEach(t => t.stop()); return; }
+      attachMic(st, fresh); track = fresh.getAudioTracks()[0];
     }
-    // بعد انتهاء التسميع: نكشف كل الآيات ليرى الطالب نتيجته على المصحف،
-    // ونوقف عدّاد المصحف وتظل العدّادات تعرض النتيجة النهائية.
-    $('mushafCard')?.classList.remove('mus-hide-unread');
-    stopMushafTimer();
-    $('mushafCard')?.classList.remove('mus-live');
-    $('musSave')?.removeAttribute('disabled');
-    const msg = r.status === 'complete' ? (assignment.todo.length?'حُفظ الوجه. تابع وردك.':'أتممت ورد اليوم، بارك الله فيك.') :
-      r.status === 'incomplete' ? 'الورد ناقص — راجع الآيات غير المتحقق منها.' :
-      r.status === 'wrong' ? 'المقدار لا يطابق الورد المطلوب.' :
-      'تعذر التحقق — أعد التسميع في مكان هادئ.';
-    if(saved&&!assignment.results[plan.page]?.queued) toast(msg, r.status === 'complete' ? 'ok' : 'info', 4500);
-    if (r.status === 'complete') confetti();
-  } catch (e) { toast('تعذر حفظ النتيجة محليًا.', 'bad'); }
-  busy = false;
-  setMicIdle();
+    if (audioCtx.state !== 'running') await Promise.race([audioCtx.resume(), wait(1500)]);
+    if (st !== liveState || st.ending || st.paused || audioCtx?.state !== 'running' || track.muted) return;
+    const interrupted = st.broken !== 'pause';
+    st.broken = null; st.lastPcm = Date.now(); st.accepting = !st.hold;
+    keepAwake(true);
+    if (interrupted) flash(st, 'عاد الصوت · أكمل من حيث توقفت', 5000);
+  } catch (e) {
+    if (tapped && st === liveState && !st.ending) toast(micMessage(e), 'bad', 6000);
+  } finally {
+    st.recovering = false;
+    if (st.broken === 'pause') st.broken = 'audio';
+    if (st === liveState) paint();
+  }
 }
-
-function showCurrent(r) {
-  const el = $('currentResult');
-  const s = resultStatus(r);
-  const kind = s === 'complete' ? 'ok' : s === 'incomplete' ? 'warn' : s === 'wrong' ? 'bad' : 'brand';
-  const pct = r.result?.pct ?? 0;
-  const verified = r.result?.verified ?? 0, total = r.result?.total ?? 0;
-  el.hidden = false;
-  el.innerHTML =
-    '<div class="u-note ' + kind + '">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
-        '<strong>نتيجة التحقق</strong>' + pillFor(s) +
-      '</div>' +
-      '<div style="display:flex;gap:14px;flex-wrap:wrap;font-weight:700;">' +
-        '<span>التغطية: ' + toAr(pct) + '%</span>' +
-        '<span>الآيات: ' + toAr(verified) + '/' + toAr(total) + '</span>' +
-      '</div>' +
-      '<p style="margin-top:6px;font-weight:500;line-height:1.7;">' + esc(r.result?.reason || '') + '</p>' +
-    '</div>';
-  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-/* ============ المسجّل ============ */
-function setMicRecording() { $('action').textContent='إنهاء';
-  $('recordBtn').classList.add('on');
-  $('recordBtn').setAttribute('aria-label', 'إيقاف التسميع');
-  $('waveform').classList.add('on');
-  setRecState('يسمّع الآن', 'warn');
-  $('recHint').textContent = 'اقرأ وردك بوضوح، ثم اضغط لإنهاء التسميع.';
-}
-function setMicIdle() { document.body.classList.add('controls'); rail.classList.remove('fixed'); stopMushafTimer(); $('action').textContent='بدء التسميع'; $('mushafCard').classList.remove('mus-live','mus-hide-unread');
-  $('recordBtn').classList.remove('on');
-  $('recordBtn').setAttribute('aria-label', 'بدء التسميع');
-  $('waveform').classList.remove('on');
-  setRecState('جاهز', '');
-  $('recHint').textContent = 'اضغط لبدء التسميع · التحقق يتم على جهازك';
-  $('timer').textContent = '00:00';
-}
-function setRecState(text, kind = '') {
-  const el = $('recState'); el.textContent = text; el.className = 'u-pill' + (kind ? ' ' + kind : '');
-}
-
-$('recordBtn').onclick = async () => {
-  if (recording) {
-    if (recorder?.state === 'recording') { setRecState('يتحقق نهائيًا…', 'info'); recorder.stop(); }
+function togglePause() {
+  const st = liveState;
+  if (!recording || !st || st.ending || st.hold) return;
+  // iOS resumes audio only inside the tap itself.
+  if (st.broken || st.paused) audioCtx?.resume().catch(() => {});
+  if (st.broken) { recover(st, true); return; }
+  if (!st.paused) {
+    st.paused = true; paint(); keepAwake(false);
+    // Half a second more keeps the end of the word that was being said.
+    setTimeout(() => {
+      if (!st.paused || st !== liveState || st.ending) return;
+      st.accepting = false; audioCtx?.suspend().catch(() => {});
+    }, 500);
     return;
   }
-  if (busy || !current().plan) return;
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    toast('المتصفح لا يدعم التسجيل المباشر.', 'bad'); return;
-  }
-
-  rail.classList.add('fixed');
-  $('currentResult').hidden = true;
-  highlightPlace($('mushafStage'),null);
-  // Fresh mushaf for this attempt — clear highlights and start with every verse hidden.
-  // كل آية تنكشف لحظة يسمّعها الطالب؛ قبلها تبقى ضبابية.
-  mushafState.highlights = {};
-  MushafView.applyHighlights($('mushafStage'), {});
-  $('mushafCard')?.classList.add('mus-hide-unread');
-  const planLen = QuranHelpers.materializePlan(current().plan).verses.length;
-  $('musCountError').textContent = toAr(planLen);
-  $('musCountAlert').textContent = toAr(0);
-  $('musGrade').textContent = 'د\u00A0٠';
-  $('mushafCard')?.classList.add('mus-live');
-  $('musTimer')?.classList.add('running');
-  startMushafTimer();
-  setRecState('تهيئة الميكروفون…', 'info');
-  $('recordBtn').disabled = true;
-  const target = { plan: current().plan, student: currentStudentId };
-  let st = null;
-
+  st.paused = false; st.broken = 'pause';
+  recover(st, true);
+}
+let wakeLock = null, awake = false;
+async function keepAwake(on) {
+  awake = on;
+  if (!on) { wakeLock?.release().catch(() => {}); wakeLock = null; return; }
+  if (!navigator.wakeLock || document.visibilityState !== 'visible' || wakeLock && !wakeLock.released) return;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const supported = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t));
-    recorder = new MediaRecorder(stream, supported ? { mimeType: supported } : undefined);
-    chunks = []; let failed = false;
-    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    recorder.onerror = () => { failed = true; recording = false; cancelLive(); resetWorker('حدث خطأ في التسجيل.'); stopVisual(); setMicIdle(); toast('حدث خطأ في التسجيل.', 'bad'); $('recordBtn').disabled = false; };
+    const lock = await navigator.wakeLock.request('screen');
+    if (awake && (!wakeLock || wakeLock.released)) wakeLock = lock; else lock.release().catch(() => {});
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  const st = liveState;
+  if (document.visibilityState !== 'visible') { keepDraft(); return; }
+  if (awake) keepAwake(true);
+  if (st) recover(st);
+});
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+  if (liveState?.broken === 'mic') { liveState.askedMic = false; recover(liveState); }
+});
 
-    recorder.onstop = async () => {
-      if (failed) return;
-      const duration = Math.max(0, (Date.now() - start) / 1000);
-      recording = false; document.body.classList.add('controls'); $('recordBtn').disabled=true; clearInterval(timer); cancelAnimationFrame(raf);
-      setRecState('يتحقق نهائيًا…', 'info');
-      chunks = [];
-      const finalPromise = finishCapture(st);
-      if (st?.capture === 'worklet') await new Promise(r => setTimeout(r, 300));
-      stopVisual();
-      let liveData; try { liveData = await finalPromise; } catch (e) { liveData = { error: e.message }; }
-      liveState = null;
-      $('livePanel').hidden = true;
-      hideInit();
-      if (duration < 1) { toast('التسميع قصير جدًا.', 'warn'); setMicIdle(); $('recordBtn').disabled = false; return; }
-      liveData=followPages(st,liveData,true);
-      await st.writes;
-      $('recordBtn').disabled = false;
-      if(st.offset&&(!liveData?.text||(!QuranMatch.align(st.planFull,liveData.text).matched&&QuranMatch.words(liveData.text).length<3))){
-        setMicIdle();
-        toast('انتهى التسجيل. راجع تقدّمك في السجل.');
-        return;
-      }
-      await finalize(liveData, st.plan, target.student, duration);
-    };
-
-    st = startLiveRecognition(target.plan);
-    const captureReady = await startCapture(st, stream);
-    recorder.start(500);
-    start = Date.now(); recording = true; st.accepting = captureReady && !st.done;
-    setMicRecording();
-    $('recordBtn').disabled = false;
-
-    timer = setInterval(() => {
-      const sec = (Date.now() - start) / 1000;
-      $('timer').textContent = fmt(sec);
-      if (sec >= 600 && recorder.state === 'recording') recorder.stop(); // Match the worker limit.
-    }, 250);
-
-    if (analyser) {
-      const a = new Uint8Array(analyser.frequencyBinCount);
-      const bars = [...$('waveform').children];
-      const animate = () => {
-        if (!recording) return;
-        analyser.getByteFrequencyData(a);
-        bars.forEach((b, i) => { const val = (a[i * 2] || 0) / 255; b.style.height = (18 + Math.round(val * 100)) + '%'; });
-        raf = requestAnimationFrame(animate);
-      };
-      animate();
-    }
-  } catch (e) {
-    cancelLive(); resetWorker('تعذر بدء التسجيل.'); stopVisual(); recording = false;
-    setMicIdle(); $('recordBtn').disabled = false;
-    toast('تعذر بدء التسميع. امنح إذن الميكروفون.', 'bad');
+/* ============ حالة التسميع أثناء القراءة ============ */
+// The level must hold for a few seconds before the advice changes, so it never flickers.
+const HOLD_LEVEL = { ok: 2, quiet: 3, noisy: 3, silent: 6 };
+const LEVEL_TEXT = { quiet: 'قرّب الجوال', noisy: 'المكان مزعج', silent: 'بانتظار قراءتك' };
+function onLevel(st, state) {
+  if (!HOLD_LEVEL[state]) return;
+  st.levelRun = st.levelNow === state ? st.levelRun + 1 : 1;
+  st.levelNow = state;
+  if (st.levelRun >= HOLD_LEVEL[state] && st.level !== state) { st.level = state; paint(); }
+}
+function flash(st, text, ms = 3500) {
+  st.note = text; clearTimeout(st.noteTimer);
+  st.noteTimer = setTimeout(() => { st.note = ''; if (st === liveState) paint(); }, ms);
+  paint();
+}
+function paint() {
+  const st = liveState, on = recording && !!st && !st.ending;
+  $('recState').hidden = !on || !!st.hold;
+  $('pauseBtn').hidden = !on || !!st.hold;
+  if (!on) return;
+  const halted = st.paused || st.broken && st.broken !== 'pause';
+  const left = LIMIT - st.seconds;
+  let kind = 'warn', text = '';
+  if (st.paused) text = 'متوقف مؤقتًا';
+  else if (st.broken === 'mic') text = 'انفصل الميكروفون';
+  else if (halted) text = 'انقطع الصوت';
+  else if (st.note) { text = st.note; kind = ''; }
+  else if (st.doneAt) { text = 'اكتملت القراءة'; kind = 'ok'; }
+  else if (left <= LIMIT - WARN_AT) text = 'يقف التسجيل بعد ' + (left > 45 ? 'دقيقة' : left > 20 ? 'نصف دقيقة' : 'ثوانٍ');
+  else if (LEVEL_TEXT[st.level]) { text = LEVEL_TEXT[st.level]; kind = st.level === 'silent' ? '' : 'warn'; }
+  else if (!st.ready) { text = 'يُجهَّز المحرك · تلاوتك محفوظة'; kind = ''; }
+  $('recState').className = kind + (halted ? ' halted' : '');
+  if ($('recMsg').textContent !== text) $('recMsg').textContent = text;
+  $('recCount').textContent = toAr(st.verified || 0) + ' من ' + toAr(st.full.verses.length);
+  $('pauseBtn').classList.toggle('go', !!halted);
+  $('pauseBtn').setAttribute('aria-label', halted ? 'متابعة التسميع' : 'إيقاف مؤقت');
+  if (!st.hold) $('timer').textContent = fmt(st.seconds);
+}
+function tick() {
+  const st = liveState;
+  if (!recording || !st || st.ending) return;
+  const now = Date.now();
+  paint();
+  if (st.hold || st.paused) return;
+  if (st.broken) { if (now - (st.triedAt || 0) > 1000) { st.triedAt = now; recover(st); } return; }
+  if (now - st.lastPcm > 3000) {
+    if ((st.dead = (st.dead || 0) + 1) > 2) { stopSession(st, 'error', 'لا يصل صوت من الميكروفون. أعد المحاولة، أو أغلق المتصفح وافتحه من جديد.'); return; }
+    breakAudio(st, 'audio'); return;
   }
-};
-
-function stopVisual() {
-  stopCaptureGraph();
-  clearInterval(timer); cancelAnimationFrame(raf);
-  [...$('waveform').children].forEach(b => b.style.height = '20%');
-  if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (st.seconds >= LIMIT) { stopSession(st, 'limit'); return; }
+  if (!st.warned && st.seconds >= WARN_AT) { st.warned = true; document.body.classList.add('controls'); }
+  if (st.doneAt && (now - st.doneAt > 1500 && now - (st.voiceAt || 0) > 900 || now - st.doneAt > st.doneCap)) {
+    navigator.vibrate?.(40); stopSession(st, 'auto');
+  }
 }
 
-let position=0,currentStudentId,active,assignment;
-const current=()=>({plan:active});
+/* ============ حفظ ما قُرئ عند إغلاق الصفحة ============ */
+const draftKey = () => 'mirdad-draft-' + currentStudentId;
+// A closing page cannot wait for the server; what was heard is queued and sent on the next visit.
+function keepDraft() {
+  const st = liveState;
+  if (!st || !currentStudentId || isFree(st.plan)) return;
+  const rows = [...st.unsaved];
+  if (st.snap?.text) {
+    const result = verifyPage(st, st.snap, false);
+    if (['complete', 'incomplete'].includes(result.status)) rows.push(resultBody(result, st.plan));
+  }
+  if (rows.length) try { localStorage.setItem(draftKey(), JSON.stringify(rows.map(v => ({ ...v, offline: true })))); } catch {}
+}
+function adoptDraft() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(draftKey()) || '[]');
+    if (!rows.length) return;
+    localStorage.setItem(pendingKey(), JSON.stringify([...JSON.parse(localStorage.getItem(pendingKey()) || '[]'), ...rows]));
+    localStorage.removeItem(draftKey());
+    mergeQueued();
+    toast('حُفظ ما سمّعته قبل إغلاق الصفحة.', 'info', 5000);
+  } catch {}
+}
+window.addEventListener('pagehide', keepDraft);
+window.addEventListener('beforeunload', e => {
+  if (busy || recording && !liveState?.hold) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ============ إنهاء التسميع ============ */
+async function finishCapture(st) {
+  if (st.done) return st.promise;
+  if (st.accepting && liveCapture?.port) {
+    await Promise.race([new Promise(resolve => { st.flushed = resolve; liveCapture.port.postMessage({ type: 'flush' }); }), wait(400)]);
+  }
+  if (st.accepting) post(st, st.resampler.flush());
+  st.accepting = false;
+  stopCapture();
+  asrWorker?.postMessage({ type: 'live-stop', id: st.id });
+  // Slow phones may still have a queue; give up only when the engine goes quiet.
+  st.touched = Date.now();
+  const watch = setInterval(() => {
+    if (Date.now() - st.touched > 90000) resetWorker('توقّف محرك التسميع قبل أن يكمل التحقق.');
+  }, 2000);
+  try { return await st.promise; } finally { clearInterval(watch); }
+}
+function closeSession() {
+  clearInterval(ticker); stopCapture(); keepAwake(false); hideInit();
+  liveState = null; recording = busy = false;
+  $('recordBtn').disabled = false;
+  setMicIdle();
+}
+function cancelSession() {
+  const st = liveState;
+  if (st && !st.done) { st.ending = 'cancel'; asrWorker?.postMessage({ type: 'live-cancel', id: st.id }); settleLive(st, {}); }
+  closeSession();
+}
+async function stopSession(st, cause, message = '') {
+  if (!st || st.ending || st !== liveState) return;
+  st.ending = cause; busy = true; recording = false;
+  clearInterval(ticker);
+  document.body.classList.add('controls');
+  $('recordBtn').disabled = true; $('timer').textContent = '';
+  $('action').textContent = 'يتحقق…'; paint();
+  showInit('يتحقق من تلاوتك…');
+  let show = null;
+  try {
+    const value = await finishCapture(st);
+    if (value.code === 'limit' && cause !== 'error') cause = 'limit';
+    else if (value.error) { cause = 'error'; message ||= value.error; }
+    stopCapture();
+    const msg = value.error ? st.latest || { text: '' } : value;
+    const snap = followPages(st, msg, true);
+    await st.writes;
+    show = await conclude(st, snap, cause, message);
+  } catch (e) {
+    console.error(e);
+    show = () => showCard({ kind: 'bad', title: 'تعذّر حفظ النتيجة', text: 'أعد تسميع هذا الوجه. الأوجه السابقة محفوظة.', actions: [retryAction()] });
+  } finally {
+    if (currentStudentId) localStorage.removeItem(draftKey());
+    closeSession();
+    show?.();
+  }
+}
+// Save the open page and decide what the student sees.
+async function conclude(st, snap, cause, message) {
+  const count = snap.text ? QuranMatch.words(snap.text).length : 0;
+  const empty = !count || count < 3 && !st.prior && !QuranMatch.align(st.planFull, snap.text).matched;
+  const note = cause === 'error' ? message : cause === 'limit' ? 'بلغ التسجيل حدّه، وهو عشر دقائق. تابع من حيث توقفت.' : '';
+  if (empty && st.turned) return () => showSaved(st.turned, note);
+  if (empty && (cause === 'error' || cause === 'limit')) {
+    if (cause === 'error' && st.seconds >= 3) await saveResult(resultBody({ status: 'unverified', pct: 0 }, st.plan));
+    return () => showCard({ kind: cause === 'error' ? 'bad' : '', title: 'توقّف التسميع', text: note, actions: [retryAction()] });
+  }
+  if (empty && st.seconds < 1.5) return () => toast('التسميع قصير جدًا.', 'warn');
+  // Pressing finish counts as moving on from the last ayah; a cut-off recording does not.
+  let result = snap.text ? verifyPage(st, snap, ['user', 'auto'].includes(cause)) :
+    joinPrior(st, { status: 'unverified', reason: 'لم يصل إلى المحرك صوت مسموع. قرّب الجوال وأعد التسميع.', pct: 0, items: [] });
+  if (st.final && result.status !== 'complete') result = st.final;
+  remember(st.plan, result);
+  const saved = await saveResult(resultBody(result, st.plan));
+  if (saved) showProgress();
+  return () => {
+    if (result.items?.length) {
+      const marks = {};
+      result.items.forEach((v, i) => { marks[coordKey(st.full.coords[i])] = v.status; });
+      mushafState.highlights = marks;
+      MushafView.applyHighlights($('mushafStage'), marks);
+    }
+    showResult(st, result, note);
+    if (result.status === 'complete') confetti();
+  };
+}
+
+/* ============ بطاقة النتيجة ============ */
+const counted = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : toAr(n) + ' ' + (n % 100 >= 3 && n % 100 <= 10 ? few : many);
+const faces = n => counted(n, 'وجه واحد', 'وجهان', 'أوجه', 'وجهًا');
+const ayahs = n => counted(n, 'آية واحدة', 'آيتان', 'آيات', 'آية');
+function showCard({ kind = '', title, sub = '', text = '', list = '', actions = [] }) {
+  const el = $('currentResult');
+  el.className = kind;
+  el.innerHTML = '<div class="in"><div class="res-head"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span>' +
+    '<button class="res-x" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+    (text ? '<p>' + esc(text) + '</p>' : '') + list + '<div class="res-acts"></div></div>';
+  el.querySelector('.res-x').onclick = () => { el.hidden = true; armDismiss(); };
+  actions.forEach(({ label, run }, i) => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    if (!i) button.className = 'primary';
+    button.onclick = () => { if (locked()) return; el.hidden = true; run(); };
+    el.querySelector('.res-acts').append(button);
+  });
+  el.hidden = false;
+}
+const ayahName = (coords, i) => coords.every(v => v.s === coords[i].s) ? 'الآية ' + toAr(coords[i].a) : refText(coords[i]);
+function missedList(items, coords, complete) {
+  const lines = [];
+  for (let i = 0; i < items.length; i++) {
+    const v = items[i], words = v.missedWords || [];
+    if (v.status !== 'matched' && !v.matched) {
+      let j = i;
+      while (items[j + 1] && items[j + 1].status !== 'matched' && !items[j + 1].matched && coords[j + 1].s === coords[i].s) j++;
+      lines.push('<li><b>' + esc(j > i ? ayahName(coords, i).replace('الآية', 'الآيات') : ayahName(coords, i)) + (j > i ? ' – ' + toAr(coords[j].a) : '') + '</b><span>لم تُسمع</span></li>');
+      i = j;
+    } else if (words.length) {
+      lines.push('<li><b>' + esc(ayahName(coords, i)) + '</b><q>' + esc(drawable(words.slice(0, 10).join(' · '))) + (words.length > 10 ? ' …' : '') + '</q></li>');
+    }
+  }
+  return lines.length ? (complete ? '<small>كلمات لم تُسمع، للتذكير فقط</small>' : '') + '<ul tabindex="0" aria-label="ما لم يُسمع">' + lines.join('') + '</ul>' : '';
+}
+const retryAction = () => ({ label: 'إعادة المحاولة', run: () => startRecitation(canResume()) });
+function resumeLabel() {
+  const items = attempts.get(attemptKey(active));
+  return 'أكمل من ' + ayahName(QuranHelpers.materializePlan(active).coords, missingFrom(items));
+}
+// Continue from the open page if it is unfinished, then the pages after it, then what was skipped.
+function nextPage() {
+  const open = v => assignment.todo.includes(v);
+  return assignment.pages.slice(Math.max(0, position)).find(open) || assignment.todo[0];
+}
+function continueAction() {
+  const next = nextPage();
+  return next && { label: free ? 'متابعة المقطع' : 'متابعة الورد', run: () => next.page === pageNumber ? startRecitation(canResume()) : goToPage(next.page, true) };
+}
+function showSaved(n, note) {
+  const next = continueAction();
+  showCard({ kind: note ? '' : 'ok', title: 'حُفظ ' + faces(n),
+    sub: toAr(assignment.done) + ' من ' + toAr(assignment.pages.length), text: note, actions: next ? [next] : [] });
+}
+function showResult(st, result, note) {
+  const { coords } = st.full, items = result.items || [];
+  const total = coords.length, verified = result.verified || 0;
+  if (result.status === 'complete') {
+    const next = continueAction(), whole = free ? 'أتممت المقطع، بارك الله فيك' : 'أتممت ورد اليوم، بارك الله فيك';
+    showCard({ kind: 'ok', title: assignment.todo.length ? 'اكتمل الوجه' : whole,
+      sub: assignment.todo.length ? ayahs(total) : '', text: note, list: missedList(items, coords, true),
+      actions: next ? [next] : free ? [{ label: 'مقطع آخر', run: openFree }, { label: planned().pages.length ? 'العودة إلى وردي' : 'إنهاء', run: leaveFree }] : [] });
+    return;
+  }
+  const partial = result.status === 'incomplete';
+  const list = partial ? missedList(items, coords) : '';
+  const actions = canResume() ? [{ label: resumeLabel(), run: () => startRecitation(true) }, { label: 'من أول الوجه', run: () => startRecitation() }] :
+    [{ label: 'إعادة التسميع', run: () => startRecitation() }];
+  showCard({ kind: partial ? 'warn' : '', title: partial ? 'بقي ' + ayahs(total - verified) : result.status === 'wrong' ? 'التلاوة من موضع آخر' : 'لم نتحقق من تلاوتك',
+    sub: partial ? 'سُمعت ' + toAr(verified) + ' من ' + toAr(total) : '', text: note || (list ? '' : result.reason), list, actions });
+}
+
+/* ============ زر التسميع ============ */
+const canResume = () => !!active && assignment.results[active.page]?.status !== 'complete' && attempts.has(attemptKey(active));
+function idleLabel() {
+  $('action').textContent = !active ? '' : canResume() ? resumeLabel() : assignment.results[active.page]?.status === 'complete' ? 'إعادة التسميع' : 'بدء التسميع';
+  $('recordBtn').setAttribute('aria-label', $('action').textContent);
+}
+function setMicRecording() {
+  $('recordBtn').classList.remove('hold');
+  $('recordBtn').classList.add('on');
+  $('action').textContent = 'إنهاء';
+  $('recordBtn').setAttribute('aria-label', 'إنهاء التسميع');
+  paint();
+}
+function setMicIdle() {
+  document.body.classList.add('controls');
+  rail.classList.remove('fixed');
+  $('mushafCard').classList.remove('mus-hide-unread');
+  $('recordBtn').classList.remove('on', 'hold');
+  $('timer').textContent = '';
+  idleLabel(); paint();
+}
+async function startRecitation(resume = false) {
+  if (locked() || !active) return;
+  const plan = active, prior = resume ? attempts.get(attemptKey(plan)) : null;
+  rail.classList.add('fixed');
+  $('currentResult').hidden = true;
+  highlightPlace($('mushafStage'), null);
+  // Every ayah stays blurred until it is heard, except those verified in the earlier attempt.
+  mushafState.highlights = {};
+  MushafView.applyHighlights($('mushafStage'), {});
+  $('mushafCard').classList.add('mus-hide-unread');
+  $('recordBtn').disabled = true;
+  let fresh = null;
+  const fail = text => {
+    cancelSession(); MushafView.applyHighlights($('mushafStage'), mushafState.highlights = {});
+    showCard({ kind: 'bad', title: 'لم يبدأ التسميع', text, actions: [retryAction()] });
+  };
+  try { fresh = await openMic(); }
+  catch (e) { fail(micMessage(e)); return; }
+  const st = startLiveRecognition(plan, prior);
+  try { await startCapture(st, fresh); }
+  catch { fresh.getTracks().forEach(t => t.stop()); fail(micMessage()); return; }
+  if (st.done) { st.promise.then(v => fail(v.error)); return; }
+  recording = true; st.lastPcm = Date.now(); st.accepting = !st.hold;
+  $('recordBtn').disabled = false;
+  $('recordBtn').classList.add('on');
+  keepAwake(true);
+  if (st.hold) showHold(); else setMicRecording();
+  renderLive(st);
+  ticker = setInterval(tick, 250);
+}
+$('recordBtn').onclick = () => {
+  if (!recording) startRecitation(canResume());
+  else if (liveState.hold) cancelSession();
+  else stopSession(liveState, 'user');
+};
+$('pauseBtn').onclick = togglePause;
+
+let position=0,currentStudentId,active,assignment,free=null;
+const planned=()=>S.status(students[0],date);
+const ward=()=>free?S.tally(free.pages,free.results):planned();
+const isFree=v=>v.plan.startsWith('free:');
+function showMeter(){
+  const {pages,done}=assignment;
+  $('progress').style.width=100*done/(pages.length||1)+'%';
+  $('remaining').textContent=pages.length?toAr(done)+' من '+toAr(pages.length):'';
+}
 function showDailyRange(){
   progressLine();
   const {pages,todo}=assignment;
-  const state=todo.length?'':'أتممت ورد اليوم · ';
+  const state=todo.length?'':free?'أتممت المقطع · ':'أتممت ورد اليوم · ';
   $('title').textContent=pages.length?state+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
 }
 function render(){
   const s=students[0];
   currentStudentId=s.id;
-  $('reader').hidden=$('history').hidden=false;
+  adoptDraft();
+  $('reader').hidden=false;
   $('history').onclick=()=>{if(!locked()){historyFor(students[0]);modalOnClose=armDismiss}};
   $('hello').textContent=s.name+' · '+pretty(date);
-  assignment=S.status(s,date);
+  assignment=ward();
   showDailyRange();
-  const {pages,todo,done}=assignment;
-  $('progress').style.width=100*done/(pages.length||1)+'%';
-  $('remaining').textContent=pages.length?toAr(done)+' من '+toAr(pages.length):'';
+  const {pages,todo}=assignment;
+  showMeter();
   document.body.classList.add('immersive');
   $('empty').hidden=!!pages.length;
   if(!s.plans.length){
     $('empty').textContent='يمكنك القراءة حتى يحدّد المعلّم وردك.';
   }else if(!pages.length){
-    let d=S.shift(date,1);
-    while(!S.status(s,d).pages.length)d=S.shift(d,1);
-    $('empty').textContent='الورد القادم · '+pretty(d)+' · '+ranges(S.status(s,d).pages);
+    const next=S.upcoming(s,date);
+    $('empty').textContent=next?'الورد القادم · '+pretty(next.date)+' · '+ranges(next.pages):'انتهت خطتك. يمكنك القراءة حتى يرسم المعلّم خطة جديدة.';
   }
   const place=readPlace();
   const restore=place&&place.plan===s.plans.findLast(p=>p.start<=date)?.id;
   for(const n of readyPages)sheets[n-1].replaceChildren();
   readyPages.clear();
-  if(restore)jump(place);
-  else goToPage((todo[0]||pages[0]||(s.plans.length?S.cycle(s.plans.at(-1))[0]:{page:1})).page);
+  if(free)goToPage(pageNumber);
+  else if(restore)jump(place);
+  else goToPage((todo[0]||pages[0]||S.upcoming(s,date)?.pages[0]||{page:readPlace()?MUSHAF_INDEX[coordKey(readPlace())]:1}).page);
   startOfflineDownload();
   retryPending();
 }
 const pendingKey=()=> 'mirdad-pending-'+currentStudentId;
-async function saveResult(r,plan){
-  const body={date:plan.date,plan:plan.plan,page:plan.page,id:r.student,status:r.status,pct:r.result?.pct||0};
+const resultBody=(result,plan)=>({date:plan.date,plan:plan.plan,page:plan.page,id:currentStudentId,status:result.status,pct:result.pct||0});
+async function saveResult(body){
+  if(isFree(body)){
+    // An earlier session's page can still be waiting; keep the best result, as the server does.
+    const old=free?.id===body.plan?free.results[body.page]:{status:'complete'};
+    if(!old||old.status!=='complete'&&(body.status==='complete'||body.pct>=old.pct))free.results[body.page]={status:body.status,pct:body.pct};
+    return true;
+  }
   try{await api('record',body);return true}
   catch(e){
     if(e.status && e.status!==409 && e.status<500 && e.status!==401){toast(failure(e),'bad');return false}
     const key=pendingKey();
-    body.offline=true;
-    localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)||'[]'),body]));
+    localStorage.setItem(key,JSON.stringify([...JSON.parse(localStorage.getItem(key)||'[]'),{...body,offline:true}]));
     mergeQueued();
     toast('حُفظت المحاولة على جهازك. سنعيد إرسالها عند الاتصال أو فتح الورد.','info',6500);
     return true;
@@ -684,16 +945,4 @@ async function retryPending(){
   }catch(e){toast(failure(e),'bad')}finally{sending=false}
 }
 window.addEventListener('online',retryPending);
-function afterResult(r){
-  assignment=S.status(students[0],date);
-  $('remaining').textContent=toAr(assignment.done)+' من '+toAr(assignment.pages.length);
-  $('progress').style.width=100*assignment.done/assignment.pages.length+'%';
-  showDailyRange();
-  if(assignment.todo.length && r.status==='complete'){
-    const next=document.createElement('button');
-    next.className='primary wide';next.textContent='متابعة الورد ←';
-    next.onclick=()=>selectPage(assignment.pages.indexOf(assignment.todo[0]));
-    $('currentResult').append(next);
-  }
-}
 setInterval(()=>{if(currentStudentId&&!busy&&!recording&&!$('recordBtn').disabled&&S.today()!==date)enter()},60000);
