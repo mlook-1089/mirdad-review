@@ -157,10 +157,9 @@ function verifyPage(st, snap, boundary) {
   return joinPrior(st, result);
 }
 function showProgress() {
-  assignment = S.status(students[0], date);
+  assignment = ward();
   showDailyRange();
-  $('remaining').textContent = toAr(assignment.done) + ' من ' + toAr(assignment.pages.length);
-  $('progress').style.width = 100 * assignment.done / (assignment.pages.length || 1) + '%';
+  showMeter();
 }
 function followPages(st, msg, final = false) {
   let snap = sliceSnapshot(msg, st.offset);
@@ -285,12 +284,16 @@ function displayPage(p){
   if(previous!==p)savePlace(assignment.pages.find(v=>v.page===p)?.start||bookPages[p-1].start);
   position=assignment.pages.findIndex(v=>v.page===p);
   const v=assignment.pages[position];
-  active=v?{...v,range:label(v),date,plan:students[0].plans.findLast(x=>x.start<=date).id}:null;
+  active=v?{...v,range:label(v),date,plan:free?free.id:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('sheetNumber').textContent='ص '+toAr(p);
   $('restLabel').hidden=!!assignment.pages.length;
   $('restLabel').textContent=students[0].plans.length?'اليوم راحة':'قراءة حرة';
   $('recordBtn').hidden=!active;
-  $('backToPlan').hidden=!!active||!assignment.pages.length;
+  $('freeBtn').hidden=!!active;
+  $('history').hidden=!!free;
+  $('backToPlan').hidden=!free&&(!!active||!assignment.pages.length);
+  $('backToPlan').textContent=free&&!planned().pages.length?'خروج':'وردي';
+  $('backToPlan').setAttribute('aria-label',free?'إنهاء التسميع الحر':'العودة إلى وردي');
   if(!recording)idleLabel();
   $('musPrev').disabled=p===1;
   $('musNext').disabled=p===604;
@@ -344,6 +347,7 @@ rail.onclick=e=>{
   toggleControls();
 };
 $('indexOpen').onclick=openIndex;
+$('freeOpen').onclick=$('freeBtn').onclick=openFree;
 $('restartPage').onclick=()=>{closeModal();startRecitation()};
 $('resumeVerse').onclick=()=>{const v=readPlace();if(v)jump(v)};
 const dock=document.querySelector('.dock');
@@ -357,7 +361,7 @@ $('more').onclick=()=>{
   $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
   $('resumeVerse').disabled=!place;
   $('restartPage').hidden=!canResume();
-  openModal('وردي', '',()=>{
+  openModal(free?'تسميع حر':'وردي', '',()=>{
     $('optionsHome').append(options);
     armDismiss();
   });
@@ -370,7 +374,7 @@ $('more').onclick=()=>{
 };
 $('musPrev').onclick=()=>{closeModal();stepMushaf(-1)};
 $('musNext').onclick=()=>{closeModal();stepMushaf(1)};
-$('backToPlan').onclick=()=>goToPage((assignment.todo[0]||assignment.pages[0]).page);
+$('backToPlan').onclick=()=>free?leaveFree():goToPage((assignment.todo[0]||assignment.pages[0]).page);
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
@@ -603,7 +607,7 @@ const draftKey = () => 'mirdad-draft-' + currentStudentId;
 // A closing page cannot wait for the server; what was heard is queued and sent on the next visit.
 function keepDraft() {
   const st = liveState;
-  if (!st || !currentStudentId) return;
+  if (!st || !currentStudentId || isFree(st.plan)) return;
   const rows = [...st.unsaved];
   if (st.snap?.text) {
     const result = verifyPage(st, st.snap, false);
@@ -713,6 +717,7 @@ async function conclude(st, snap, cause, message) {
 
 /* ============ بطاقة النتيجة ============ */
 const counted = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : toAr(n) + ' ' + (n % 100 >= 3 && n % 100 <= 10 ? few : many);
+const faces = n => counted(n, 'وجه واحد', 'وجهان', 'أوجه', 'وجهًا');
 const ayahs = n => counted(n, 'آية واحدة', 'آيتان', 'آيات', 'آية');
 function showCard({ kind = '', title, sub = '', text = '', list = '', actions = [] }) {
   const el = $('currentResult');
@@ -758,20 +763,21 @@ function nextPage() {
 }
 function continueAction() {
   const next = nextPage();
-  return next && { label: 'متابعة الورد', run: () => next.page === pageNumber ? startRecitation(canResume()) : goToPage(next.page, true) };
+  return next && { label: free ? 'متابعة المقطع' : 'متابعة الورد', run: () => next.page === pageNumber ? startRecitation(canResume()) : goToPage(next.page, true) };
 }
 function showSaved(n, note) {
   const next = continueAction();
-  showCard({ kind: note ? '' : 'ok', title: 'حُفظ ' + counted(n, 'وجه واحد', 'وجهان', 'أوجه', 'وجهًا'),
+  showCard({ kind: note ? '' : 'ok', title: 'حُفظ ' + faces(n),
     sub: toAr(assignment.done) + ' من ' + toAr(assignment.pages.length), text: note, actions: next ? [next] : [] });
 }
 function showResult(st, result, note) {
   const { coords } = st.full, items = result.items || [];
   const total = coords.length, verified = result.verified || 0;
   if (result.status === 'complete') {
-    const next = continueAction();
-    showCard({ kind: 'ok', title: assignment.todo.length ? 'اكتمل الوجه' : 'أتممت ورد اليوم، بارك الله فيك',
-      sub: assignment.todo.length ? ayahs(total) : '', text: note, list: missedList(items, coords, true), actions: next ? [next] : [] });
+    const next = continueAction(), whole = free ? 'أتممت المقطع، بارك الله فيك' : 'أتممت ورد اليوم، بارك الله فيك';
+    showCard({ kind: 'ok', title: assignment.todo.length ? 'اكتمل الوجه' : whole,
+      sub: assignment.todo.length ? ayahs(total) : '', text: note, list: missedList(items, coords, true),
+      actions: next ? [next] : free ? [{ label: 'مقطع آخر', run: openFree }, { label: planned().pages.length ? 'العودة إلى وردي' : 'إنهاء', run: leaveFree }] : [] });
     return;
   }
   const partial = result.status === 'incomplete';
@@ -840,25 +846,32 @@ $('recordBtn').onclick = () => {
 };
 $('pauseBtn').onclick = togglePause;
 
-let position=0,currentStudentId,active,assignment;
+let position=0,currentStudentId,active,assignment,free=null;
+const planned=()=>S.status(students[0],date);
+const ward=()=>free?S.tally(free.pages,free.results):planned();
+const isFree=v=>v.plan.startsWith('free:');
+function showMeter(){
+  const {pages,done}=assignment;
+  $('progress').style.width=100*done/(pages.length||1)+'%';
+  $('remaining').textContent=pages.length?toAr(done)+' من '+toAr(pages.length):'';
+}
 function showDailyRange(){
   progressLine();
   const {pages,todo}=assignment;
-  const state=todo.length?'':'أتممت ورد اليوم · ';
+  const state=todo.length?'':free?'أتممت المقطع · ':'أتممت ورد اليوم · ';
   $('title').textContent=pages.length?state+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
 }
 function render(){
   const s=students[0];
   currentStudentId=s.id;
   adoptDraft();
-  $('reader').hidden=$('history').hidden=false;
+  $('reader').hidden=false;
   $('history').onclick=()=>{if(!locked()){historyFor(students[0]);modalOnClose=armDismiss}};
   $('hello').textContent=s.name+' · '+pretty(date);
-  assignment=S.status(s,date);
+  assignment=ward();
   showDailyRange();
-  const {pages,todo,done}=assignment;
-  $('progress').style.width=100*done/(pages.length||1)+'%';
-  $('remaining').textContent=pages.length?toAr(done)+' من '+toAr(pages.length):'';
+  const {pages,todo}=assignment;
+  showMeter();
   document.body.classList.add('immersive');
   $('empty').hidden=!!pages.length;
   if(!s.plans.length){
@@ -872,7 +885,8 @@ function render(){
   const restore=place&&place.plan===s.plans.findLast(p=>p.start<=date)?.id;
   for(const n of readyPages)sheets[n-1].replaceChildren();
   readyPages.clear();
-  if(restore)jump(place);
+  if(free)goToPage(pageNumber);
+  else if(restore)jump(place);
   else goToPage((todo[0]||pages[0]||(s.plans.length?S.cycle(s.plans.at(-1))[0]:{page:1})).page);
   startOfflineDownload();
   retryPending();
@@ -880,6 +894,12 @@ function render(){
 const pendingKey=()=> 'mirdad-pending-'+currentStudentId;
 const resultBody=(result,plan)=>({date:plan.date,plan:plan.plan,page:plan.page,id:currentStudentId,status:result.status,pct:result.pct||0});
 async function saveResult(body){
+  if(isFree(body)){
+    // An earlier session's page can still be waiting; keep the best result, as the server does.
+    const old=free?.id===body.plan?free.results[body.page]:{status:'complete'};
+    if(!old||old.status!=='complete'&&(body.status==='complete'||body.pct>=old.pct))free.results[body.page]={status:body.status,pct:body.pct};
+    return true;
+  }
   try{await api('record',body);return true}
   catch(e){
     if(e.status && e.status!==409 && e.status<500 && e.status!==401){toast(failure(e),'bad');return false}

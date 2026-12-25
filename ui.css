@@ -150,7 +150,7 @@ html.dark .immersive .dock{--mus-paper:#10201b;--mus-ink:#e8e2ce;--tool:#d9b98c;
 .immersive .dock button,.immersive .dock #history,.immersive .dock #more{
  background:none;color:var(--tool);border-radius:8px;box-shadow:none;
 }
-.immersive .dock #recordBtn,.immersive .dock #backToPlan,.immersive .dock #restLabel{
+.immersive .dock #recordBtn,.immersive .dock #backToPlan,.immersive .dock #freeBtn,.immersive .dock #restLabel{
  font:700 17px/1.5 'IBM Plex Sans Arabic',serif;color:var(--mus-ink);padding:0 4px;
 }
 .immersive .dock #recordBtn:not(.on)::before,.immersive .dock #recordBtn:not(.on)::after{
@@ -167,7 +167,7 @@ html.dark .immersive .dock{--mus-paper:#10201b;--mus-ink:#e8e2ce;--tool:#d9b98c;
 #offlineBox small{display:block;font-size:12px;margin-top:3px}
 @media(max-width:350px){
  .immersive .dock #recordBtn:not(.on)::before,.immersive .dock #recordBtn:not(.on)::after{display:none}
- .immersive .dock #recordBtn,.immersive .dock #backToPlan{font-size:15px}
+ .immersive .dock #recordBtn,.immersive .dock #backToPlan,.immersive .dock #freeBtn{font-size:15px}
 }
 
 /* Recording: pause, one quiet status line, engine progress and the result, on mushaf paper. */

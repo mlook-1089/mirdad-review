@@ -134,12 +134,12 @@ body.immersive{overflow:hidden;overscroll-behavior:none}
 }
 .dock #history:hover,.dock #more:hover{background:var(--brand-soft)}
 .dock svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.dock #recordBtn,.dock #backToPlan{font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
+.dock :is(#recordBtn,#backToPlan,#freeBtn){font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
 .dock #recordBtn svg{height:18px;width:18px}
 #restLabel{color:var(--ink2);font-size:14px}
 .immersive :is(#initPanel,#currentResult){bottom:calc(70px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px))}
 .immersive #initPanel{z-index:7}
-.immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more){display:none}
+.immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more,#backToPlan){display:none}
 .immersive:has(#recordBtn.on) .dock{width:236px}
 .immersive:has(#recordBtn.hold) .dock{width:150px}
 .immersive:not(.controls) :is(.dock,#currentResult,#initPanel){

@@ -29,7 +29,7 @@
     return p && set(p.hizbs,1,60) && set(p.days,0,6) && Number.isInteger(p.count) && p.count>=1 && p.count<=30 &&
       /^\d{4}-\d\d-\d\d$/.test(p.start) && isFinite(Date.parse(p.start)) && shift(p.start,0)===p.start;
   }
-  const cache=new WeakMap();
+  const cache=new WeakMap(), whole={hizbs:Array.from({length:60},(_,i)=>i+1)};
   function cycle(p) {
     if(!cache.has(p)){
       const pages=[];
@@ -40,6 +40,13 @@
       cache.set(p,pages);
     }
     return cache.get(p);
+  }
+  const before=(a,b)=>a.s<b.s||a.s===b.s&&a.a<b.a;
+  // The pages of any passage, with the first and last ones cut at the chosen ayahs.
+  function passage(start,end) {
+    const pages=cycle(whole).filter(v=>!before(v.end,start)&&!before(end,v.start)).map(v=>({...v}));
+    if(pages.length){pages[0].start={...start};pages.at(-1).end={...end}}
+    return pages;
   }
   function assignment(p,date) {
     if (!p || date<p.start || !p.days.includes(weekday(date))) return [];
@@ -53,11 +60,16 @@
     const plan=s.plans.findLast(p=>p.start<=date);
     const pages=assignment(plan,date);
     const results=s.log[date]||{};
-    const todo=pages.filter(v=>results[v.page]?.status!=='complete');
-    const done=pages.length-todo.length;
-    const state=!pages.length?'rest':!todo.length?'complete':done?'partial':Object.keys(results).length?'attempt':date<today()?'missed':'pending';
-    return {pages,results,todo,done,state};
+    return {...tally(pages,results),state:stateOf(pages,results,date)};
   }
-  root.Schedule={today,shift,valid,cycle,assignment,status,weekday,hizbs,parts};
+  function tally(pages,results){
+    const todo=pages.filter(v=>results[v.page]?.status!=='complete');
+    return {pages,results,todo,done:pages.length-todo.length};
+  }
+  function stateOf(pages,results,date){
+    const {todo,done}=tally(pages,results);
+    return !pages.length?'rest':!todo.length?'complete':done?'partial':Object.keys(results).length?'attempt':date<today()?'missed':'pending';
+  }
+  root.Schedule={today,shift,valid,cycle,passage,before,tally,assignment,status,weekday,hizbs,parts};
   if(typeof module!=='undefined') module.exports=root.Schedule;
 })(globalThis);
