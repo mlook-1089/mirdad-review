@@ -38,6 +38,8 @@ function openModal(title, html, onClose = null) {
   if($('modalWrap').hidden)previousFocus=document.activeElement;
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = html;
+  const icon=$('panelIcon');
+  if(icon)icon.innerHTML=glyph($('freeForm')?'mic':$('jumpForm')?'list':$('modalBody').querySelector('.journal')?'history':'book');
   $('modalWrap').hidden = false;
   $('modalBody').scrollTop=0;
   $('modalClose').focus({preventScroll:true});

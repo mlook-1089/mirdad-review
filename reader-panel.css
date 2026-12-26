@@ -1,60 +1,65 @@
-/* Student dialogs share the paper, cut corners and dashed rules of the surah heading. */
+/* Shared student dialogs. Warm paper matches the page and green marks the active action. */
 #modalWrap{
- --mus-paper:#fbf6e9;--mus-ink:#362817;--frame:#6b4a2b;--gold:#8a6538;
- --fine:#dbcaac;--wash:#f4ebd8;--muted:#705c42;--alert:#913d2f;
- --edge:14px;--octagon:polygon(var(--edge) 0,calc(100% - var(--edge)) 0,100% var(--edge),100% calc(100% - var(--edge)),calc(100% - var(--edge)) 100%,var(--edge) 100%,0 calc(100% - var(--edge)),0 var(--edge));
- --ink:var(--mus-ink);--ink2:var(--muted);--card:var(--mus-paper);--card2:var(--wash);
- --brand-ink:var(--frame);--brand:var(--frame);--brand-soft:var(--wash);--line:var(--fine);
+ --frame:var(--primary);--gold:#89633f;--fine:var(--tool-line);--muted:#746453;--alert:#a03930;
+ --mus-ink:#30291f;--ink:var(--mus-ink);--ink2:var(--muted);--card:var(--panel);--card2:var(--wash);
+ --brand-ink:var(--frame);--brand:var(--frame);--brand-soft:var(--selected);--line:var(--fine);
  align-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
 }
-html.dark #modalWrap{
- --mus-paper:#10201b;--mus-ink:#e8e2ce;--frame:#c9a46b;--gold:#d9b98c;
- --fine:#515343;--wash:#1c3329;--muted:#cfbea0;--alert:#f1a38c
-}
-#modalBg{background:rgba(28,21,11,.48)}
+html.dark #modalWrap{--mus-ink:#f6eddf;--gold:#d9b98c;--muted:#c0b9a9;--alert:#ffb29f}
+#modalBg{background:#1e231f66}
 #modalWrap #modalSheet{
- max-width:474px;max-height:calc(100dvh - 34px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
- border-radius:0;background:var(--frame);clip-path:var(--octagon);padding:1.5px;
- color:var(--mus-ink);isolation:isolate
+ max-width:460px;max-height:calc(100dvh - 32px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+ border-radius:24px;background:var(--panel);color:var(--ink);
+ --pad:clamp(16px,5vw,24px);box-shadow:0 18px 80px #161a183b;animation:revealPanel .18s ease-out
 }
-#modalSheet:before{content:"";position:absolute;inset:1.5px;--edge:13px;clip-path:var(--octagon);background:var(--mus-paper);z-index:-1}
+@keyframes revealPanel{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 #modalWrap #modalSheet .modal-head{
- display:block;flex:none;margin:12px 12px 0;padding:1.5px;border:0;background:var(--frame);
- font-size:17px;--c:10px
+ display:flex;align-items:center;gap:12px;flex:none;padding:16px var(--pad);border-bottom:1px solid var(--fine)
 }
-#modalSheet .modal-head .in{height:auto}
-#modalSheet .modal-head .row{
- display:grid;grid-template-columns:42px 1fr 42px;height:auto;gap:2px;padding:0 5px;
- border-color:color-mix(in srgb,var(--frame) 62%,transparent);text-align:center
+#modalTitle{font-size:18px;line-height:1.6;font-weight:600;color:var(--ink);flex:1}
+#panelIcon,#modalClose{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;flex:none}
+#panelIcon{background:var(--selected);color:var(--frame)}
+#panelIcon svg{width:23px;height:23px}
+#modalClose{padding:0;background:transparent;color:var(--muted);border:0;margin-inline-end:-6px}
+#modalClose svg{width:21px;height:21px}
+#modalSheet #modalBody{
+ min-height:0;padding:20px var(--pad) 22px;scrollbar-width:thin;
+ scrollbar-color:var(--fine) transparent;overscroll-behavior:contain
 }
-#modalTitle{color:var(--gold);font-size:18px;white-space:normal;line-height:1.45}
-#modalSheet .rosette{width:26px;height:26px;justify-self:center;color:var(--gold)}
-#modalClose{width:42px;height:42px;min-height:42px;padding:0;background:none;color:var(--frame);border:0}
-#modalSheet #modalBody{min-height:0;padding:16px 24px 20px;scrollbar-width:thin;scrollbar-color:var(--fine) transparent;overscroll-behavior:contain}
 #modalSheet #modalBody button{
- background:transparent;border:1px solid var(--fine);color:var(--frame);border-radius:4px;
- white-space:normal;min-width:0;min-height:44px;font-size:14px;padding:7px 10px
+ background:transparent;color:var(--tool);border:1px solid var(--fine);border-radius:12px;
+ white-space:normal;min-width:0;min-height:46px;font-size:14px;padding:8px 12px
 }
-#modalSheet #modalBody button:hover,#modalClose:hover{background:var(--wash)}
-#modalSheet #modalBody button:is(.primary,[aria-pressed=true]){background:var(--frame);color:var(--mus-paper)}
-#modalSheet :is(button,summary,input):focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
-#modalSheet #options{gap:14px}
-.wardRange,.journal{text-align:center}
+#modalSheet #modalBody button:not(:disabled):hover,#modalClose:hover{background:var(--wash)}
+#modalSheet #modalBody button.primary{background:var(--frame);color:var(--primary-ink);border-color:transparent}
+#modalSheet #modalBody button.primary:hover{background:var(--frame);filter:brightness(1.06)}
+#modalSheet :is(button,summary,input,select):focus-visible{outline:2px solid var(--frame);outline-offset:-2px}
+#modalSheet #modalBody :is(input,select){font-size:16px;min-height:48px;margin:0;border-color:var(--fine);border-radius:12px;color:var(--ink)}
+#modalSheet #modalBody :is(input,select):focus{border-color:var(--frame)}
+#modalBody .glyph{width:18px;height:18px}
+#modalSheet #options{gap:14px;grid-template-columns:minmax(0,1fr)}
+#options .wardRange{background:var(--selected);border-radius:16px;padding:14px 16px;text-align:start}
+.journal{text-align:center}
 #modalBody :is(.wardRange,.journal)>small{color:var(--muted);display:block;font-size:13px;overflow-wrap:anywhere}
-#modalBody #options #title,#modalBody .journal h2{color:var(--mus-ink);font-size:18px;font-weight:700;margin:4px 0 0;line-height:1.75}
+#modalBody #options #title,#modalBody .journal h2{color:var(--ink);font-size:17px;font-weight:600;margin:4px 0 0;line-height:1.75}
 .wardMeter{display:flex;gap:12px;align-items:center;margin-top:8px}
 .wardMeter:has(#remaining:empty){display:none}
-#modalBody #remaining{direction:rtl;white-space:nowrap;color:var(--gold);font-size:13px}
-#modalBody #options .track,#modalBody .journal .track{height:4px;flex:1;margin:0;background:var(--fine)}
+#modalBody #remaining{direction:rtl;white-space:nowrap;color:var(--frame);font-size:13px}
+#modalBody #options .track,#modalBody .journal .track{height:5px;flex:1;margin:0;background:color-mix(in srgb,var(--primary) 17%,transparent)}
 #modalBody .journal .track{margin:12px 0}
-#modalBody .track i{background:var(--gold)}
+#modalBody .track i{background:var(--frame)}
 #modalBody #options #empty{color:var(--muted);text-align:center;padding:0}
-#modalBody .pageActions{padding:4px 0;border-block:1px solid var(--fine)}
+#modalBody .pageActions{padding:2px 0;border-bottom:1px solid var(--fine)}
 #modalBody #options .pageActions button,#modalBody #options .accountActions button{border:0;padding-inline:6px}
-#sheetNumber{color:var(--mus-ink);font-size:16px;font-weight:600}
-#modalBody .indexActions,#modalBody .accountActions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#modalBody #options .indexActions button{background:var(--wash)}
-#modalBody #options .accountActions{gap:0;border-top:1px dashed var(--fine);padding-top:6px}
+#sheetNumber{color:var(--ink);font-size:16px;font-weight:600}
+#modalBody .indexActions,#modalBody .accountActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#modalBody #options .indexActions button{gap:7px;min-height:54px;font-size:13px;padding:8px}
+#modalBody #options .indexActions svg{color:var(--frame)}
+#modalBody #options .indexActions :last-child{grid-column:1/-1}
+#modalBody #options .indexActions #freeOpen{color:var(--frame);background:var(--selected);border-color:transparent}
+#modalBody #options .indexActions:not(:has(#planOpen:not([hidden]))) #freeOpen{grid-column:1/-1}
+#modalBody #options .accountActions{gap:8px;border-top:1px solid var(--fine);padding-top:8px}
+#modalBody #options .accountActions button{font-size:13px}
 #modalBody #options #signOut{color:var(--alert)}
 #modalBody #options #offlineBox{text-align:center;border:none;padding:0}
 #downloadState{color:var(--gold);font-size:13px}
@@ -63,38 +68,49 @@ html.dark #modalWrap{
 .tally>div+div{border-inline-start:1px solid var(--fine)}
 .tally b{display:block;color:var(--frame);font-size:22px;line-height:1.25;margin-bottom:3px}
 #modalBody .journal .note{font-size:13px;line-height:1.7;color:var(--muted);margin:4px 0 14px}
-#modalSheet #modalBody .journal details{border:none;border-top:1px dashed var(--fine);border-radius:0;padding:0;margin:0;background:transparent;text-align:start}
+#modalSheet #modalBody .journal details{border:none;border-top:1px solid var(--fine);border-radius:0;padding:0;margin:0;background:transparent;text-align:start}
 .journal summary{gap:9px;padding:12px 0;font-size:15px}
 .journal summary:before{content:"";width:8px;height:8px;border-left:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg);margin:0 4px}
 .journal details[open] summary:before{transform:rotate(-45deg)}
 .journal summary span{font-weight:600}
 .journal summary small{display:block;font-weight:400;color:var(--muted);font-size:13px}
-#modalBody .journal .tag{color:var(--frame);background:var(--wash);border-radius:3px;font-size:13px;padding:3px 10px}
+#modalBody .journal .tag{color:var(--frame);background:var(--wash);border-radius:8px;font-size:13px;padding:3px 10px}
 #modalBody .journal .tag.missed{color:var(--alert)}
 #modalSheet #modalBody .record{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--fine);color:var(--mus-ink)}
 .record small{color:var(--muted);font-size:13px;flex:none}
-#modalSheet #indexRows button{border:none;border-bottom:1px solid var(--fine);border-radius:0}
-@media(max-width:390px),(max-height:600px){
- #modalSheet #modalBody{padding:12px 15px}
- #modalSheet #options{gap:10px}
- #modalBody #options #title,#modalBody .journal h2{font-size:16px}
- #modalSheet #modalBody button{font-size:13px;padding:6px}
-}
-/* Free recitation */
-#modalBody .indexActions :is(#freeOpen,#planOpen){grid-column:1/-1}
-#freeForm{display:grid;gap:12px}
-#freeForm fieldset{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;border:0;margin:0;padding:0;min-width:0}
-#freeForm legend{color:var(--gold);font-size:14px;font-weight:600;padding:0 0 4px}
-#freeForm select{min-width:0;width:100%;min-height:46px;padding:6px 10px;font:inherit;font-size:16px;color:var(--mus-ink);background:var(--wash);border:1px solid var(--fine);border-radius:4px}
-#freeForm select:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
-#freeCount{margin:0;text-align:center;color:var(--mus-ink)}
-#freeForm small{text-align:center;color:var(--muted);font-size:13px}
 
-/* Index, daily menu and recitation range */
+/* Quick choices and the exact start and end share one selection. */
+#modalBody #freeForm{grid-template-columns:minmax(0,1fr);gap:18px}
+#freeForm>p{font-size:14px;line-height:1.85;color:var(--muted);text-wrap:pretty}
+#freeForm .presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#modalBody #freeForm .presets button{padding:6px 4px;gap:7px;font-size:14px}
+#modalBody #freeForm .presets button[aria-pressed=true]{
+ color:var(--frame);background:var(--selected);border-color:var(--primary)
+}
+.passage{display:grid;gap:15px}
+#freeForm fieldset{
+ position:relative;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+ gap:8px;border:0;margin:0;min-width:0;padding:0
+}
+#freeForm legend{font-size:14px;font-weight:600;padding:0 0 7px;color:var(--ink)}
+#freeForm legend:before{
+ content:"";display:inline-block;vertical-align:middle;width:7px;height:7px;margin-inline-end:8px;
+ border:2px solid var(--primary);border-radius:50%;box-sizing:content-box
+}
+#freeForm fieldset:last-child legend:before{background:var(--primary)}
+#freeForm select{
+ min-width:0;width:100%;padding:8px 12px;background:var(--panel);cursor:pointer;text-overflow:ellipsis
+}
+#modalSheet #modalBody #freeForm select{font-size:15px}
+#modalBody #freeForm .primary{font-weight:600;min-height:52px;font-size:16px;gap:10px;border-radius:14px}
+#freeForm .primary .glyph{width:21px;height:21px}
+#freeCount{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:500;color:var(--muted)}
+#freeCount:before,#freeCount:after{content:"";height:1px;background:var(--fine);flex:1}
+
+/* Index and daily menu */
 #modalSheet #modalBody #jumpForm{display:flex;align-items:stretch;gap:8px}
-#modalSheet #modalBody #pageInput{margin:0;flex:1;min-width:0;padding:8px 12px;border-radius:8px}
+#modalSheet #modalBody #pageInput{flex:1;min-width:0;padding:8px 12px}
 #modalSheet #modalBody #jumpForm button{padding-inline:22px}
-#modalSheet #modalBody button{border-radius:8px}
 #modalSheet #modalBody #indexRows button{
  justify-content:space-between;min-height:48px;border:0;border-bottom:1px solid var(--fine);
  border-radius:0;padding:8px 6px;text-align:start
@@ -107,7 +123,7 @@ html.dark #modalWrap{
 #modalSheet #shortcuts:empty{display:none}
 #modalSheet #indexSearch{margin:0 0 8px}
 #modalSheet #options #resources{
- padding:0;border:none;background:none;border-top:1px dashed var(--fine);border-radius:0;
+ padding:0;border:none;background:none;border-top:1px solid var(--fine);border-radius:0;
  margin:0;color:var(--muted);font-size:13px;text-align:center
 }
 #resources summary{justify-content:center;min-height:44px;padding:6px 0 0;gap:7px;font-size:13px}
@@ -115,15 +131,24 @@ html.dark #modalWrap{
 #resources[open] summary:before{transform:rotate(135deg)}
 #resources #audioCredit{display:block;margin-top:10px}
 #resources a{text-decoration:underline;text-underline-offset:3px}
+
+#modalSheet #modalBody #categories button{border:none;min-height:40px}
+#modalSheet #modalBody #categories [aria-pressed=true]{background:var(--panel);color:var(--primary);box-shadow:0 1px 4px #20150218}
+#modalSheet #modalBody #shortcuts button{font-size:13px;padding:6px 8px}
+#modalSheet #modalBody #indexSearch{margin-bottom:10px}
 #modalSheet .accountActions button{gap:6px}
-#modalSheet .glyph{width:17px;height:17px}
-#modalBody .indexActions:has(#planOpen:not([hidden])) :is(#freeOpen,#planOpen){grid-column:auto}
-#modalSheet #modalBody .indexActions button{gap:6px}
-#modalSheet #freeForm select{margin-top:0;border-radius:8px}
-#modalSheet #freeForm .primary{font-weight:600;min-height:48px}
-#modalSheet #freeCount{background:var(--wash);padding:8px;border-radius:8px}
-#modalSheet #freeForm fieldset{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
-@media(max-width:370px){
- #modalSheet .accountActions button,#modalSheet #modalBody .indexActions button{font-size:12px}
- #modalSheet #modalBody #jumpForm button{padding-inline:12px}
+@media(max-width:370px),(max-height:640px){
+ #modalWrap{padding-inline:8px}
+ #modalWrap #modalSheet{--pad:14px;border-radius:20px}
+ #modalWrap #modalSheet .modal-head{padding-block:10px}
+ #modalSheet #modalBody{padding-block:14px}
+ #modalSheet #options,#modalBody #freeForm,.passage{gap:12px}
+ #modalBody #options #title,#modalBody .journal h2{font-size:16px}
+ #modalBody #options .accountActions button,#modalBody #options .indexActions button,
+ #modalBody #freeForm .presets button{font-size:12px;padding-inline:3px;gap:5px}
+ #modalSheet #modalBody #freeForm select{font-size:14px;padding-inline:6px}
+ #modalSheet #modalBody #jumpForm button{padding-inline:14px}
+ #modalSheet #modalBody #categories button{font-size:13px;padding:4px}
+ #modalSheet #modalBody #freeForm .primary{min-height:46px}
+ #freeForm>p{font-size:13px}
 }

@@ -1,6 +1,6 @@
 'use strict';
 /* مِرْداد — عارض المصحف QCF (منقول عن MushafView.tsx في منصة سَرد ورَصد)
-   نفس بنية الصفحة ونفس التنسيق: ترويسة ذهبية مثمّنة لرأس السورة،
+   ترويسة مزخرفة لأسماء السور وخطّ المصحف للبسملة،
    كل كلمة في ‎.ms-seg‎ بمفتاح ثابت، وطبقة ‎.ms-hl‎ خلف الكلمات تُرسم بحدود الحبر. */
 
 (function (global) {
@@ -138,14 +138,29 @@
   // أسماء السور العربية (نفس القائمة المستخدمة في app.js)
   const SURAH_AR = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
 
-  function renderSurahSeparator(name) {
-    return `<div class="mus-sep"><div class="in"><div class="row">
-      <span class="m"></span><b>سورة ${name}</b><span class="m"></span>
-    </div></div></div>`;
+  // QCF4 QBSML includes all 114 headings in Mushaf order. Use real Arabic
+  // until the calligraphy is ready, including when reading offline.
+  let headings;
+  function loadHeadings() {
+    if (!document.fonts || headings) return;
+    headings = document.fonts.load('32px QBSML').then(fonts => {
+      if (fonts.length) document.documentElement.classList.add('qbsml');
+    }).catch(() => { headings = null; });
+  }
+  function renderSurahSeparator(name, number = SURAH_AR.indexOf(name) + 1) {
+    loadHeadings();
+    const glyph = number >= 1 && number <= 114 ? String.fromCodePoint(0xf100 + number - 1) : '';
+    return `<div class="surah-title" role="heading" aria-level="2" aria-label="سورة ${name}">
+      <b>سورة ${name}</b>${glyph ? `<span class="calligraphy" aria-hidden="true">${glyph}</span>` : ''}
+    </div>`;
   }
 
   function renderBismLine(bismFam) {
-    return `<div class="mus-bism qb" style="font-family:'${bismFam}','Amiri Quran',serif">${BISM_GLYPHS.map(g => `<span>${g}</span>`).join('')}</div>`;
+    const opening = [0xfad4,0xfad6,0xfad7,0xfad8].map(n => `<span>${String.fromCodePoint(n)}</span>`).join('');
+    return `<div class="mus-bism qb" aria-label="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ">
+      <span class="bism-text" aria-hidden="true" style="font-family:'${bismFam}'">${BISM_GLYPHS.map(g => `<span>${g}</span>`).join('')}</span>
+      <span class="calligraphy" aria-hidden="true">${opening}</span>
+    </div>`;
   }
 
   // ترسم الصفحة سطرًا-بسطر: كل كلمة في ‎.ms-seg‎، وعلامة نهاية الآية ‎.ms-num ms-seg‎
@@ -158,7 +173,7 @@
       out += renderBismLine(bismFam);
     }
     for (const line of page.lines) {
-      if (line.kind === 'title') { out += renderSurahSeparator(line.name); continue; }
+      if (line.kind === 'title') { out += renderSurahSeparator(line.name, line.surah); continue; }
       if (line.kind === 'bism')  { out += renderBismLine(bismFam); continue; }
       const centerAttr = line.center ? ' data-center="1"' : '';
       out += `<div class="msline${line.center ? ' center' : ''}" data-ln="${line.lineNumber}"${centerAttr}>`;
@@ -210,7 +225,9 @@
     let lh = null;
     if (full) {
       const availH = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
-      lh = Math.max(20, availH / Math.max(15, el.children.length));
+      // The two opening pages have fewer lines than the rest of the Mushaf.
+      const rows = pageNum <= 2 ? el.children.length + .5 : Math.max(15, el.children.length);
+      lh = Math.max(20, availH / rows);
       fs = Math.max(12, Math.min(fs, lh / 1.7));
     }
     fs = Math.floor(fs * 10) / 10;
@@ -290,7 +307,7 @@
     return out;
   }
 
-  // The toolbar and the listening panel change the page area without resizing the window.
+  // A persistent listening panel can resize the rail without resizing the window.
   let frame;
   function refitPages() {
     cancelAnimationFrame(frame);

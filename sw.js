@@ -2,16 +2,16 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v50';
+const APP = 'mirdad-app-v51';
 const RUNTIME = 'mirdad-rt-v35';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html','./reader-panel.css?v=48','./ui.css?v=50', './common.js?v=48','./portal.css?v=50','./schedule.js?v=46',
-  './style.css?v=48','./entry.js?v=50','./sanctuary.webp','./mark.svg',
+  './index.html','./reader-panel.css?v=51','./ui.css?v=51', './common.js?v=51','./portal.css?v=51','./schedule.js?v=46',
+  './style.css?v=51','./entry.js?v=51','./surah-frame.svg','./mark.svg',
   './fonts/alexandria.woff2','./fonts/amiri.woff2','./fonts/amiri-bold.woff2','./fonts/amiri-quran.woff2',
   './fonts/ibm-plex-sans-arabic.woff2','./fonts/ibm-plex-sans-arabic-bold.woff2',
-  './app.js?v=50','./listen.js?v=48','./listen.css?v=50','./offline.js?v=50','./reader-tools.js?v=50',
+  './app.js?v=51','./listen.js?v=48','./listen.css?v=51','./offline.js?v=51','./reader-tools.js?v=51',
   './hifz-data.js?v=46','./hifz-engine.js?v=46','./hifz-draw.js?v=46','./plan-logo-r.png','./plan-logo-m.png',
   './asr-worker.js?v=44',
   './quran-data.js',
@@ -21,7 +21,7 @@ const APP_FILES = [
   './live-audio.js?v=44',
   './capture-worklet.js?v=44',
   './mushaf-index.js?v=31',
-  './mushaf-view.js?v=48',
+  './mushaf-view.js?v=51',
   './manifest.json'
 ];
 
@@ -52,7 +52,8 @@ self.addEventListener('fetch', e => {
   if(url.hostname==='huggingface.co'&&url.pathname.includes('/Abdou/quran-asr-small/'))return;
   // Mushaf pages (JSON from sard-rasd via jsdelivr-gh) and QCF fonts (tarteel): cache-first for offline tasmee'.
   const isMushafPage = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/sard-rasd') && url.pathname.includes('/public/data/mushaf/');
-  const isMushafFont = url.hostname === 'static-cdn.tarteel.ai';
+  const isMushafFont = url.hostname === 'static-cdn.tarteel.ai' ||
+    (url.hostname === 'cdn.jsdelivr.net' && url.pathname.endsWith('/QCF4_QBSML.woff2'));
   if (isMushafPage || isMushafFont) {
     e.respondWith(cacheFirstRemote(req, MUSHAF));
     return;

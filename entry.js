@@ -4,7 +4,7 @@
   const portals = {
     index: {
       name: 'الطالب', url: '/', icon: 'M12 3 1 8l11 5 11-5zM5 10v6q7 6 14 0v-6M22 9v7',
-      description: 'أدخل رمزك من ٤ أو ٥ أرقام لفتح المصحف ومتابعة وردك.',
+      description: 'أدخل رمزك من ٤ أو ٥ أرقام لفتح المصحف.',
       action: 'فتح المصحف', help: 'يرسل لك معلّم الحلقة رمزًا خاصًا بك. إذا فقدته، اطلب منه تجديد الرمز.',
       privacy: 'يبقى صوتك على جهازك أثناء التسميع'
     },
@@ -74,13 +74,7 @@
         </details>
       </form>
       <small class="privacy">${icon('M12 2 3.5 5.5v6Q4 18 12 22q8-4 8.5-10.5v-6ZM8.5 12l2.5 2.5 5-5')}${current.privacy || 'حافظ على خصوصية رمز الدخول'}</small>
-    </div>
-    <figure class="sanctuary">
-      <figcaption>
-        <div>﴿ وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ ﴾</div>
-        <span>سورة القمر <b>۞</b> الآية ١٧</span>
-      </figcaption>
-    </figure>`;
+    </div>`;
 
   // One native field keeps autofill, paste, selection and Arabic numerals working together.
   const input = document.getElementById('code');

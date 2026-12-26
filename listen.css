@@ -1,18 +1,17 @@
 /* Listening bar: takes the dock's place, and the page shrinks above it so that every word stays reachable. */
 #listenBar{display:none}
-.immersive .dock #listenBtn{width:44px;flex:none;padding:10px;display:grid;place-items:center}
-.immersive:has(#recordBtn:is(.on,:disabled)) .dock #listenBtn,.immersive.listening .dock{display:none}
+.immersive.listening .dock{display:none}
 .immersive.listening #listenBar{
- --mus-paper:#fffbf7;--mus-ink:#362817;--frame:#6b4a2b;--fine:#dbcaac;--wash:#f0e4d8;
- position:fixed;z-index:6;inset-inline:0;bottom:0;margin:auto;width:min(520px,100%);display:grid;gap:4px;
- padding:6px 12px calc(8px + env(safe-area-inset-bottom));background:var(--mus-paper);color:var(--mus-ink);border:1px solid var(--fine);border-bottom:none;border-radius:16px 16px 0 0;box-shadow:0 -3px 15px #5134180a
+ --frame:var(--primary);--fine:var(--tool-line);--mus-paper:var(--panel);
+ position:fixed;z-index:6;inset-inline:0;bottom:0;margin:auto;width:min(520px,100%);display:grid;gap:8px;
+ padding:8px 14px calc(12px + env(safe-area-inset-bottom));background:var(--panel);color:var(--tool);
+ border:1px solid var(--fine);border-bottom:none;border-radius:20px 20px 0 0;box-shadow:var(--shadow)
 }
-html.dark .immersive.listening #listenBar{--mus-paper:#10201b;--mus-ink:#e8e2ce;--frame:#c9a46b;--fine:#515343;--wash:#1c3329}
 #listenBar>div{display:flex;align-items:center;gap:8px}
 #listenRef{flex:1;min-width:0;font-size:13px;font-weight:500;line-height:1.55}
 #listenBar.loading #listenRef{opacity:.55}
-#listenBar select{flex:none;max-width:44%;min-height:44px;padding:4px 8px;font-size:14px;color:inherit;background:var(--mus-paper);border:1px solid var(--fine);border-radius:8px}
-#listenBar button{min-height:44px;padding:6px 8px;border:1px solid var(--fine);border-radius:8px;background:none;color:var(--frame);font-size:14px;font-weight:500}
+#listenBar select{flex:none;max-width:44%;min-height:44px;padding:4px 8px;font-size:14px;color:inherit;background:var(--mus-paper);border:1px solid var(--fine);border-radius:12px}
+#listenBar button{min-height:44px;padding:6px 8px;border:1px solid var(--fine);border-radius:12px;background:none;color:var(--frame);font-size:14px;font-weight:500}
 #listenBar .acts{display:grid;grid-template-columns:1fr 1fr 1.7fr}
 #listenBar .acts button{padding-inline:3px}
 @media(max-width:390px){
@@ -21,8 +20,8 @@ html.dark .immersive.listening #listenBar{--mus-paper:#10201b;--mus-ink:#e8e2ce;
  #listenBar>div{gap:5px}
  #listenBar #listenReciter{max-width:42%}
 }
-#listenBar button:disabled{opacity:.45}
-#listenBar button[aria-pressed=true]{background:var(--frame);color:var(--mus-paper);border-color:transparent}
+#listenBar button:disabled{opacity:.65}
+#listenBar button[aria-pressed=true]{background:var(--frame);color:var(--primary-ink);border-color:transparent}
 #listenBar button:not(:disabled,[aria-pressed=true]):hover{background:var(--wash)}
 #listenBar :is(button,select):focus-visible{outline:2px solid var(--frame);outline-offset:-3px}
 #listenBar #listenClose{border:0;width:44px;flex:none;padding:11px}

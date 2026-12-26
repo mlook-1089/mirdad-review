@@ -79,17 +79,11 @@ html.dark .xl-table tr.row-err{background:#3e1b19}
 
 
 /* Reader */
-.dock{padding:9px 4px}
-.dock button{height:48px;font-size:20px}
-#recordBtn{display:flex;align-items:center;justify-content:center;gap:10px;flex:1;font-size:16px}
-#recordBtn svg{width:21px;height:21px}
-#recordBtn.on{background:#a13c33}
-#recordBtn:not(.on) time{display:none}
 /* The paper has fixed margins. Tapping only reveals overlays, never refits the text. */
 body.immersive{
  overflow:hidden;overscroll-behavior:none;
- --foot-height:max(8.25dvh,calc(46px + env(safe-area-inset-bottom)));
- --dock-bottom:calc(var(--foot-height) + 4px);
+ --foot-height:calc(clamp(44px,4.8dvh,64px) + env(safe-area-inset-bottom));
+ --dock-bottom:calc(var(--foot-height) + 6px);
 }
 .immersive #reader,.immersive #reading,.immersive .book{height:100dvh;overflow:hidden}
 .immersive #mushafCard{
@@ -108,10 +102,11 @@ body.immersive{
  padding-inline:clamp(10px,min(3vw,1.75dvh),24px);color:var(--margin-ink)
 }
 .folio-bar{
- align-items:end;height:max(9.9dvh,calc(env(safe-area-inset-top) + 36px));
- padding-bottom:1.26dvh;font:500 clamp(14px,min(3.5vw,1.85dvh),22px)/1.4 var(--ui)
+ align-items:center;height:calc(clamp(36px,4.8dvh,64px) + env(safe-area-inset-top));
+ padding-top:env(safe-area-inset-top);font:500 clamp(14px,min(3.5vw,1.85dvh),22px)/1.4 var(--ui)
 }
-.folio-foot{height:var(--foot-height);align-items:start;padding-top:clamp(0px,calc(2.37dvh - 22px),16px)}
+.folio-foot{height:var(--foot-height);align-items:center;padding-bottom:env(safe-area-inset-bottom)}
+.folio-foot.odd{flex-direction:row-reverse}
 .folio-turn{display:flex;gap:4px}
 .folio-foot button{
  display:grid;place-items:center;color:inherit;padding:0;background:none;border:none;min-height:44px;min-width:44px
@@ -141,14 +136,12 @@ body.immersive{
 .sheet .preparing{position:absolute;inset-block:0;visibility:hidden;pointer-events:none}
 .sheet .plain{
  display:flex;flex-direction:column;height:100%;width:100%;scrollbar-width:thin;overflow:auto;
- padding:14px clamp(14px,3vw,30px) 20px;text-align:justify;text-align-last:center;
+ padding:2px 2.6% 8px;text-align:justify;text-align-last:center;
  font:clamp(20px,min(5.7vw,3.4dvh),34px)/2 'Amiri Quran','Traditional Arabic',serif;
 }
 .plain>div{margin:auto 0}
 .plain .ms-seg{font:inherit;white-space:normal}
 .plain .h-matched{color:var(--ok)}
-.plain .mus-sep{font:700 21px/1.65 Amiri,serif;margin:18px 0}
-.plain .mus-sep:first-child{margin-top:0}
 .plain .bism{text-align:center;color:var(--margin-ink)}
 .mus-full .sheet .mus-text{padding:0 2.6% 0 1.95%}
 /* Keep the page font’s original verse ornaments, with dark numerals on light paper. */
@@ -162,14 +155,35 @@ body.immersive{
   }
  }
 }
-.sheet .mus-sep .m:before{content:'';display:inline-block;width:11px;height:11px;vertical-align:middle;transform:rotate(45deg);background:var(--margin-ink);clip-path:polygon(50% 0,64% 29%,100% 0,71% 36%,100% 50%,71% 64%,100% 100%,64% 71%,50% 100%,36% 71%,0 100%,29% 64%,0 50%,29% 36%,0 0,36% 29%)}
-.sheet .mus-sep .m:first-child{text-align:start}
-.sheet .mus-sep .row{padding:0 12px}
-.mus-full .sheet .mus-text>.mus-sep{font-size:clamp(16px,calc(var(--lh) * .51),28px)}
+/* The ornament and the title have separate layers so the calligraphy always keeps its aspect ratio. */
+@font-face{
+ font-family:QBSML;
+ src:url("https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/QCF4_QBSML.woff2") format("woff2");
+ font-display:swap
+}
+.sheet .mushaf-stage{container-type:inline-size}
+.surah-title,.mus-bism.qb{
+ position:relative;display:flex;align-items:center;justify-content:center;
+ white-space:nowrap;text-align:center;color:var(--mus-ink)
+}
+.surah-title{margin-inline:-1.13% -.45%;--title-size:min(11.35cqw,calc(var(--lh,14cqw) * .94))}
+.surah-title::before{
+ content:"";position:absolute;inset-inline:0;height:var(--title-size);
+ background:url("/surah-frame.svg") center/100% 100% no-repeat;pointer-events:none
+}
+.dark .surah-title::before{filter:invert(1) hue-rotate(173deg) brightness(1.7) saturate(.7)}
+.surah-title b,.surah-title .calligraphy{position:relative;line-height:1;top:1%}
+.surah-title b{font:700 calc(var(--title-size)*.48)/1 Amiri,serif}
+.calligraphy{display:none}
+.qbsml .surah-title:has(.calligraphy) b,.qbsml .mus-bism.qb .bism-text{display:none}
+.qbsml .surah-title .calligraphy{display:block;font:calc(var(--title-size)*.55)/1 QBSML}
+.mus-bism.qb .bism-text,.qbsml .mus-bism.qb .calligraphy{display:flex;align-items:center;justify-content:center;gap:.18em;line-height:1}
+.qbsml .mus-bism.qb .calligraphy{font: min(4.95cqw,calc(var(--lh)*.49))/1 QBSML;gap:0;transform:translateY(.13em)}
+.plain .surah-title{height:13cqw;margin-block:6px}
+.plain .surah-title:first-child{margin-top:0}
 @media(max-height:520px){
  .sheet .mushaf-stage{overflow-y:auto}
  .mus-full .sheet .mus-text{min-height:390px}
- .folio-bar{padding-block:0}
 }
 .immersive header{display:none}
 .immersive .dock,.immersive :is(#initPanel,#currentResult){
@@ -177,23 +191,8 @@ body.immersive{
   background:var(--card);box-shadow:0 4px 22px #102b2426;
   transition:opacity .18s ease,transform .22s ease,visibility 0s
 }
-.immersive .dock{
-  bottom:var(--dock-bottom);padding:5px;gap:4px;
-  width:min(278px,calc(100% - 18px));border-radius:32px;
-}
-.dock button,.dock #history{border:0;border-radius:24px;min-height:44px;height:44px;font-size:15px}
-.dock #history,.dock #more{
-  width:44px;flex:none;padding:10px;display:grid;place-items:center;background:transparent
-}
-.dock #history:hover,.dock #more:hover{background:var(--brand-soft)}
-.dock svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.dock :is(#recordBtn,#backToPlan,#freeBtn){font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
-.dock #recordBtn svg{height:18px;width:18px}
-.immersive :is(#initPanel,#currentResult){bottom:calc(var(--dock-bottom) + 62px);width:min(360px,calc(100vw - 24px))}
+.immersive :is(#initPanel,#currentResult){bottom:calc(var(--dock-bottom) + var(--dock-height) + 8px);width:min(360px,calc(100vw - 24px))}
 .immersive #initPanel{z-index:7}
-.immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more,#backToPlan){display:none}
-.immersive:has(#recordBtn.on) .dock{width:236px}
-.immersive:has(#recordBtn.hold) .dock{width:150px}
 .immersive:not(.controls) :is(.dock,#currentResult,#initPanel){
  visibility:hidden;opacity:0;pointer-events:none;transform:translate(-50%,9px);
  transition:opacity .14s,transform .18s,visibility 0s .18s

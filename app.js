@@ -246,7 +246,7 @@ function prepare(p){
   body.className='mushaf-stage';
   const verses=QuranHelpers.rangeVerses(v.start,v.end);
   body.innerHTML='<div class="plain"><div>'+verses.map(a=>
-    (a.a===1?MushafView.renderSurahSeparator(QuranHelpers.surahName(a.s))+
+    (a.a===1?MushafView.renderSurahSeparator(QuranHelpers.surahName(a.s),a.s)+
      (a.s!==1&&a.s!==9?'<div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':''):'')+
     '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(drawable(a.text))+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div></div>';
   const exact=document.createElement('div');
@@ -287,14 +287,17 @@ function displayPage(p){
   const start=bookPages[p-1].start;
   const part=S.parts.findLastIndex(group=>!S.before(start,group[0].start))+1;
   $('folioNumber').textContent=p;
+  $('folio').parentElement.classList.toggle('odd',p%2===1);
   $('folio').setAttribute('aria-label','صفحة '+toAr(p)+'، فتح فهرس المصحف');
   $('folioSurah').textContent=QuranHelpers.surahName(start.s);
   $('folioPart').textContent='الجزء '+part;
   $('recordBtn').hidden=!active;
   $('freeBtn').hidden=!!active;
-  $('history').hidden=!!free;
+  $('history').hidden=false;
+  $('quickIndex').hidden=!!free||!!active||!!assignment.pages.length;
+  $('freeShortcut').hidden=!!free||!active;
   $('backToPlan').hidden=!free&&(!!active||!assignment.pages.length);
-  $('backToPlan').textContent=free&&!planned().pages.length?'خروج':'وردي';
+  $('backToPlan').querySelector('span').textContent=free?'رجوع':'وردي';
   $('backToPlan').setAttribute('aria-label',free?'إنهاء التسميع الحر':'العودة إلى وردي');
   if(!recording)idleLabel();
   $('pagePrev').disabled=$('musPrev').disabled=p===1;
@@ -350,13 +353,23 @@ $('mushafCard').onclick=e=>{
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
   toggleControls();
 };
-$('folio').onclick=$('indexOpen').onclick=openIndex;
+$('folio').onclick=$('indexOpen').onclick=$('quickIndex').onclick=openIndex;
 $('pagePrev').onclick=()=>stepMushaf(-1);
 $('pageNext').onclick=()=>stepMushaf(1);
-for(const [id,icon] of Object.entries({indexOpen:'list',freeBtn:'mic',freeOpen:'mic',planOpen:'plan',restartPage:'history',signOut:'logout'})){
+Object.assign(paths,{
+  listen:'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1ZM20 14h-3v6h2a1 1 0 0 0 1-1Z',
+  passage:'M4 7V4h4M16 4h4v3M20 17v3h-4M8 20H4v-3M7 12h1m3-3v6m3-8v10m3-7v4',
+  book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+  page:'M5 3h10l4 4v14H5ZM15 3v5h4M9 12h6M9 16h6'
+});
+for(const [id,icon] of Object.entries({
+  history:'history',backToPlan:'book',quickIndex:'list',freeShortcut:'passage',recordBtn:'mic',
+  freeBtn:'mic',listenBtn:'listen',more:'more',indexOpen:'list',freeOpen:'passage',
+  planOpen:'plan',restartPage:'history',signOut:'logout'
+})){
   $(id).insertAdjacentHTML('afterbegin',glyph(icon));
 }
-$('freeOpen').onclick=$('freeBtn').onclick=openFree;
+$('freeOpen').onclick=$('freeBtn').onclick=$('freeShortcut').onclick=openFree;
 $('restartPage').onclick=()=>{closeModal();startRecitation()};
 // آخر خطة مرسومة، ولو لم يحن أول أيامها
 const drawnPlan=()=>{const p=students[0].plans.at(-1);return p?.drawing&&{...p.drawing,name:students[0].name,circle:students[0].circle}};
@@ -384,12 +397,13 @@ $('more').onclick=()=>{
   clearTimeout(idleTimer);
   const options=$('options');
   const place=readPlace();
-  $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
+  $('resumeVerse').textContent='آخر موضع';
+  $('resumeVerse').title=place?refText(place):'';
   $('resumeVerse').insertAdjacentHTML('afterbegin',glyph('bookmark'));
   $('resumeVerse').disabled=!place;
   $('planOpen').hidden=!drawnPlan();
   $('restartPage').hidden=!canResume();
-  openModal(free?'تسميع حر':'وردي', '',()=>{
+  openModal(free?'المقطع والخيارات':'وردي والخيارات', '',()=>{
     $('optionsHome').append(options);
     armDismiss();
   });

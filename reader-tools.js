@@ -111,26 +111,46 @@ function openIndex(){
 function openFree(){
   if(locked())return;
   closeModal();
-  const place=readPlace(),page=bookPages[pageNumber-1];
-  let start=free?.start||(place&&MUSHAF_INDEX[coordKey(place)]===pageNumber?coord(coordKey(place)):page.start);
+  const page=bookPages[pageNumber-1];
+  let start=free?.start||page.start;
   let end=free?.end||page.end;
-  const field=(id,name)=>'<fieldset><legend>'+name+'</legend><select id="'+id+'Surah" aria-label="'+name+' السورة"></select><select id="'+id+'Ayah" aria-label="'+name+' الآية"></select></fieldset>';
-  openModal('تسميع حر','<form id="freeForm">'+field('from','من')+field('to','إلى')+
-    '<p id="freeCount" role="status"></p><button class="primary">بدء التسميع</button><small>لا يُحسب من وردك ولا يظهر في سجلّك.</small></form>');
+  const field=(id,name)=>`<fieldset>
+    <legend>${name}</legend>
+    <select id="${id}Surah" aria-label="${name}، السورة"></select>
+    <select id="${id}Ayah" aria-label="${name}، الآية"></select>
+  </fieldset>`;
+  openModal('التسميع الحر',`<form id="freeForm">
+    <p>تدرّب على أي مقطع دون أن يُحسب من وردك أو يظهر في سجلّك.</p>
+    <div class="presets">
+      <button type="button" id="fullPage">${glyph('page')}الصفحة ${toAr(pageNumber)}</button>
+      <button type="button" id="fullSurah">${glyph('book')}السورة كاملة</button>
+    </div>
+    <div class="passage">${field('from','البداية')}${field('to','النهاية')}</div>
+    <div id="freeCount" role="status"></div>
+    <button class="primary">${glyph('mic')}بدء التسميع</button>
+  </form>`,armDismiss);
   const options=(id,from,to,value,name)=>{
     let html='';
     for(let n=from;n<=to;n++)html+='<option value="'+n+'"'+(n===value?' selected':'')+'>'+name(n)+'</option>';
     $(id).innerHTML=html;
   };
   const surah=n=>toAr(n)+' · '+QuranHelpers.surahName(n),ayah=n=>'الآية '+toAr(n);
-  function draw(){
+  function draw(preferSurah=false){
     options('fromSurah',1,114,start.s,surah);
     options('fromAyah',1,QuranHelpers.ayahCount(start.s),start.a,ayah);
     options('toSurah',start.s,114,end.s,surah);
     options('toAyah',end.s===start.s?start.a:1,QuranHelpers.ayahCount(end.s),end.a,ayah);
+    const onPage=coordKey(start)===coordKey(page.start)&&coordKey(end)===coordKey(page.end);
+    const fullSurah=start.s===end.s&&start.a===1&&end.a===QuranHelpers.ayahCount(start.s);
+    // A short surah can also be exactly one page. Respect the user's last choice.
+    const showSurah=fullSurah&&(!onPage||preferSurah);
+    $('fullPage').setAttribute('aria-pressed',onPage&&!showSurah);
+    $('fullSurah').setAttribute('aria-pressed',showSurah);
     $('freeCount').textContent=ayahs(QuranHelpers.rangeVerseCount(start,end))+' · '+faces(S.passage(start,end).length);
   }
   const lastOf=s=>({s,a:QuranHelpers.ayahCount(s)});
+  $('fullPage').onclick=()=>{start=page.start;end=page.end;draw()};
+  $('fullSurah').onclick=()=>{start={s:start.s,a:1};end=lastOf(start.s);draw(true)};
   $('fromSurah').onchange=e=>{start={s:+e.target.value,a:1};end=lastOf(start.s);draw()};
   $('fromAyah').onchange=e=>{start={s:start.s,a:+e.target.value};if(S.before(end,start))end=lastOf(start.s);draw()};
   $('toSurah').onchange=e=>{end=lastOf(+e.target.value);draw()};
