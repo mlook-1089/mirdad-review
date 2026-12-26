@@ -1,5 +1,4 @@
 {
-  "buildCommand": "node db/reset-student.cjs",
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
