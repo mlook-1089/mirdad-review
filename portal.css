@@ -86,11 +86,10 @@ html.dark .xl-table tr.row-err{background:#3e1b19}
 #recordBtn.on{background:#a13c33}
 #recordBtn:not(.on) time{display:none}
 /* Keep the rail full width so swiping and scroll snapping share one page size. */
-body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:6px}
+/* Reserve the dock even when hidden. Resizing the rail refits every line of the mushaf. */
+body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
 .immersive #reader,.immersive #reading,.immersive .book{height:100dvh;overflow:hidden}
-body.controls{--reader-space:72px}
-.immersive:has(#recState:not([hidden])){--reader-space:31px}
-.immersive.controls:has(#recState:not([hidden])){--reader-space:107px}
+.immersive:has(#recState:not([hidden])){--reader-space:107px}
 .immersive.listening #reading{--reader-space:calc(var(--listen-height,130px) - env(safe-area-inset-bottom) + 5px)}
 .immersive #mushafCard{
  --page-width:min(100%,clamp(425px,76dvh,800px));
