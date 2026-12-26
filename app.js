@@ -229,7 +229,14 @@ const locked=()=>recording||busy||$('recordBtn').disabled;
 const pager=new PageTurn(rail,strip,{
   current:()=>pageNumber, count:bookPages.length, show:displayPage, locked, tap:tapPage
 });
+// While waiting for a font, allow native vertical scrolling only if the
+// fallback actually overflows. Watch the active page, including text reflow.
+const fallbackSize=window.ResizeObserver&&new ResizeObserver(()=>{
+  const el=$('mushafStage')?.querySelector('.plain');
+  if(el)el.classList.toggle('fits',el.scrollHeight<=el.clientHeight);
+});
 function clearPages(){
+  fallbackSize?.disconnect();
   pager.reset();
   strip.replaceChildren();
   sheets.clear();
@@ -251,18 +258,31 @@ function prepare(p){
     (a.a===1?MushafView.renderSurahSeparator(QuranHelpers.surahName(a.s),a.s)+
      (a.s!==1&&a.s!==9?'<div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':''):'')+
     '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(drawable(a.text))+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div></div>';
+  sheet.append(body);
+  strip.append(sheet);
+  decoratePage(body,p);
+  loadPrintedPage(p,sheet,body);
+}
+function retryPrintedPages(url){
+  for(const [p,sheet] of sheets){
+    if(url&&MushafView.fontUrl(p)!==url)continue;
+    const fallback=sheet.querySelector('.plain');
+    if(fallback&&!sheet.querySelector('.preparing'))loadPrintedPage(p,sheet,fallback.parentElement);
+  }
+}
+window.addEventListener('online',()=>retryPrintedPages());
+function loadPrintedPage(p,sheet,body){
   const exact=document.createElement('div');
   exact.className='mushaf-stage preparing';
   exact.setAttribute('aria-hidden','true');
-  sheet.append(body,exact);
-  strip.append(sheet);
-  decoratePage(body,p);
+  sheet.append(exact);
   MushafView.renderPage(exact,p,{background:Math.abs(p-pageNumber)>1}).then(()=>{
     if(!exact.isConnected||!exact.querySelector('.ms-seg'))return;
     pager.whenStill(p,()=>{
       if(!exact.isConnected)return;
       if(p===pageNumber){
         if(Object.keys(mushafState.highlights).length)MushafView.applyHighlights(exact,mushafState.highlights);
+        fallbackSize?.disconnect();
         exact.id='mushafStage';
       }
       decoratePage(exact,p);
@@ -286,6 +306,7 @@ function displayPage(p,keepTools){
   mushafState.highlights={};
   const dir=p>=previous?1:-1;
   for(const n of [p,p+dir,p-dir,p+2*dir,p-2*dir])prepare(n);
+  MushafView.warmAround(p,dir);
   for(const [n,sheet] of sheets){
     if(Math.abs(n-p)>2){
       sheet.remove();
@@ -295,7 +316,14 @@ function displayPage(p,keepTools){
     sheet.style.left=(p-n)*100+'%';
     sheet.inert=n!==p;
   }
-  sheets.get(p).querySelector('.mushaf-stage:not(.preparing)').id='mushafStage';
+  const stage=sheets.get(p).querySelector('.mushaf-stage:not(.preparing)');
+  stage.id='mushafStage';
+  fallbackSize?.disconnect();
+  const fallback=stage.querySelector('.plain');
+  if(fallback&&fallbackSize){
+    fallbackSize.observe(fallback);
+    fallbackSize.observe(fallback.firstElementChild);
+  }
   if(previous&&previous!==p&&!recording){
     if(keepTools)armDismiss();
     else document.body.classList.remove('controls');

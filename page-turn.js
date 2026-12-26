@@ -2,8 +2,8 @@
 
 // In the RTL Mushaf, dragging the paper to the right reveals the next page.
 function turnDirection(distance, velocity, width) {
-  if (Math.abs(distance) >= width * .22) return Math.sign(distance);
-  if (Math.abs(distance) >= 18 && distance * velocity > 0 && Math.abs(velocity) >= .38)
+  if (Math.abs(distance) >= Math.min(width * .17, 78)) return Math.sign(distance);
+  if (Math.abs(distance) >= 18 && distance * velocity > 0 && Math.abs(velocity) >= .32)
     return Math.sign(distance);
   return 0;
 }
@@ -39,10 +39,11 @@ class PageTurn {
     const step = page - this.current();
     if (!Number.isInteger(page) || page < 1 || page > this.count) return;
     const slide = animate && Math.abs(step) === 1 && !this.reduced.matches;
-    const offset = slide ? this.offset() - step * this.strip.clientWidth : 0;
+    const width = slide ? this.strip.clientWidth : 0;
+    const offset = slide ? this.offset() - step * width : 0;
     this.pointer = null;
     this.show(page, keepTools);
-    this.settle(offset);
+    this.settle(offset, width);
   }
 
   offset() {
@@ -50,7 +51,7 @@ class PageTurn {
     return matrix === 'none' ? 0 : new DOMMatrixReadOnly(matrix).m41;
   }
 
-  settle(offset) {
+  settle(offset, pageWidth) {
     this.animation?.cancel();
     this.animation = null;
     this.strip.style.transform = '';
@@ -58,7 +59,7 @@ class PageTurn {
       this.flush();
       return;
     }
-    const width = Math.max(1, this.strip.clientWidth);
+    const width = Math.max(1, pageWidth || this.strip.clientWidth);
     // Even a burst of key presses faster than the screen refresh must stay
     // within the two mounted neighbors.
     offset = Math.max(-2 * width, Math.min(2 * width, offset));
@@ -79,6 +80,13 @@ class PageTurn {
   }
 
   begin(e) {
+    if (!e.isPrimary && e.pointerType === 'touch' && this.pointer) {
+      // Yield a two-finger gesture to browser zoom, even if a drag had begun.
+      this.dragged = true;
+      this.pointer = null;
+      this.settle(this.offset());
+      return;
+    }
     if (!e.isPrimary || e.button !== 0) return;
     this.dragged = false;
     this.tapped = false;
@@ -91,12 +99,15 @@ class PageTurn {
     if (!p || p.id !== e.pointerId) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!this.dragged) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
-      if (Math.abs(dx) <= Math.abs(dy) || this.locked()) {
+      // A thumb often starts on a small vertical arc. Wait for a deliberate
+      // direction instead of rejecting the entire swipe on its first sample.
+      if ((Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx) * 1.4) || this.locked()) {
+        this.dragged = true;
         this.pointer = null;
         if (!this.animation) this.flush();
         return;
       }
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy)) return;
       this.dragged = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       p.width = this.strip.clientWidth;
@@ -113,7 +124,8 @@ class PageTurn {
     const target = this.current() + Math.sign(dx);
     const atEdge = target < 1 || target > this.count;
     const distance = atEdge ? dx * .15 : Math.max(-p.width, Math.min(p.width, dx));
-    this.strip.style.transform = `translate3d(${p.origin + distance}px,0,0)`;
+    const offset = Math.max(-2 * p.width, Math.min(2 * p.width, p.origin + distance));
+    this.strip.style.transform = `translate3d(${offset}px,0,0)`;
   }
 
   end(e, cancelled) {
@@ -121,6 +133,13 @@ class PageTurn {
     if (!p || p.id !== e.pointerId) return;
     this.pointer = null;
     if (!this.dragged) {
+      // Fast flicks can be coalesced into only a down and an up event.
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (!cancelled && !this.locked() && Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy)) {
+        const step = turnDirection(dx, dx / Math.max(1, e.timeStamp - p.time), this.strip.clientWidth);
+        this.dragged = true;
+        if (step) this.go(this.current() + step, true);
+      }
       // Some touch browsers drop the first click after a fling. Handle a
       // stationary touch here and ignore its optional compatibility click.
       if (!cancelled && e.pointerType === 'touch' && e.timeStamp - p.time < 500 &&
@@ -161,6 +180,7 @@ class PageTurn {
   }
 
   flush() {
+    if (this.pointer) return;
     for (const fn of this.pending.values()) fn();
     this.pending.clear();
   }

@@ -123,3 +123,32 @@ test('a trackpad gesture turns once, then reverses immediately', () => {
   wheel(32, 80);
   assert.equal(state.page, 3);
 });
+
+test('a thumb may drift vertically for the first few samples of a horizontal swipe', () => {
+  const { pointer, state } = reader();
+  pointer('pointerdown', 80, 0);
+  pointer('pointermove', 85, 16, { clientY: 209 });
+  pointer('pointermove', 91, 32, { clientY: 216 });
+  pointer('pointermove', 118, 48, { clientY: 220 });
+  pointer('pointerup', 227, 80, { clientY: 231 });
+  assert.equal(state.page, 4);
+  assert.equal(state.taps, 0);
+});
+
+test('a flick with coalesced pointer moves still advances once without opening tools', () => {
+  const { pointer, state } = reader();
+  pointer('pointerdown', 260, 0);
+  pointer('pointerup', 215, 45);
+  assert.equal(state.page, 2);
+  assert.equal(state.taps, 0);
+});
+
+test('a second finger cancels an in-progress turn for pinch zoom', () => {
+  const { pointer, state } = reader();
+  pointer('pointerdown', 42, 0);
+  pointer('pointermove', 166, 90);
+  pointer('pointerdown', 250, 96, { isPrimary:false, pointerId:2 });
+  pointer('pointerup', 181, 140);
+  assert.equal(state.page, 3);
+  assert.equal(state.taps, 0);
+});

@@ -4,45 +4,45 @@
    كل كلمة في ‎.ms-seg‎ بمفتاح ثابت، وطبقة ‎.ms-hl‎ خلف الكلمات تُرسم بحدود الحبر. */
 
 (function (global) {
-  const AR = '٠١٢٣٤٥٦٧٨٩';
-  const toAr = n => String(n).replace(/\d/g, d => AR[+d]);
-
-  const qcfFamily = p => `QCF4_P${String(p).padStart(3, '0')}`;
-  const qcfUrl = p => `https://static-cdn.tarteel.ai/qul/fonts/quran_fonts/v4/woff2/p${p}.woff2`;
-  const BISM_GLYPHS = ['ﱁ', 'ﱂ', 'ﱃ', 'ﱄ'];
-
+  // Each pack covers consecutive pages. Only decode faces the reader visits.
+  const layout = global.MUSHAF_LAYOUT;
+  const fontRoot = 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
+  const qcfFamily = p => layout[p][0];
+  const qcfUrl = p => fontRoot + qcfFamily(p) + '_W.woff2';
+  const headingUrl = fontRoot + 'QCF4_QBSML.woff2';
+  const fontUrls = [...new Set(layout.slice(1).map((_, i) => qcfUrl(i + 1)))];
   const loadedFonts = new Map();
   function ensurePageFont(p) {
-    if (p < 1 || p > 604) return Promise.resolve();
-    if (loadedFonts.has(p)) return loadedFonts.get(p);
-    const face = new FontFace(qcfFamily(p), `url("${qcfUrl(p)}") format("woff2")`);
+    const family = qcfFamily(p);
+    if (loadedFonts.has(family)) return loadedFonts.get(family);
+    const face = new FontFace(family, `url("${qcfUrl(p)}") format("woff2")`);
     const loading = face.load().then(font => {
       document.fonts.add(font);
     }).catch(err => {
-      loadedFonts.delete(p);
+      loadedFonts.delete(family);
       throw err;
     });
-    loadedFonts.set(p, loading);
+    loadedFonts.set(family, loading);
     return loading;
   }
 
-  // Page data lives in mlook-1089/sard-rasd on GitHub; jsdelivr serves it with long-term CDN
-  // caching, and mirdad's service worker then caches it locally for offline use.
-  const PAGE_URL = p => `https://cdn.jsdelivr.net/gh/mlook-1089/sard-rasd@main/public/data/mushaf/page-${p}.json`;
-  const pageCache = new Map();
-  function fetchPage(p) {
-    if (pageCache.has(p)) return pageCache.get(p);
-    // Share in-flight requests when a reader quickly turns back.
-    const loading = fetch(PAGE_URL(p)).then(r => {
-      if (!r.ok) throw new Error(`page ${p} not found`);
-      return r.json();
-    }).catch(err => {
-      pageCache.delete(p);
-      throw err;
-    });
-    pageCache.set(p, loading);
-    return loading;
+  // A pack can take longer to decode than a fast swipe. Start well before
+  // the pack boundary without constructing any additional page elements.
+  let warmTarget;
+  function warmAround(page, direction) {
+    warmTarget = page;
+    // Prioritize the requested page when jumping to a distant surah.
+    ensurePageFont(page).then(() => {
+      if (warmTarget !== page) return;
+      for (const n of [page + direction * 7, page - direction * 5]) {
+        if (layout[n] && qcfFamily(n) !== qcfFamily(page)) ensurePageFont(n).catch(() => {});
+      }
+    }).catch(() => {});
   }
+
+  // Preserve centered lines of the printed layout, including the opening pages.
+  const centered = new Set(['255:2','528:9','534:6','545:6','586:1','593:2','594:5',
+    '600:10','602:5','602:11','602:15','603:10','603:15','604:4','604:9','604:14','604:15']);
 
   // Where a word's ink actually is inside its span: QCF word glyphs carry their spacing inside the
   // glyph's advance, so the span is wider than the word. Measured once per glyph and font.
@@ -167,45 +167,36 @@
     </div>`;
   }
 
-  function renderBismLine(bismFam) {
+  function renderBismLine() {
     const opening = [0xfad4,0xfad6,0xfad7,0xfad8].map(n => `<span>${String.fromCodePoint(n)}</span>`).join('');
     return `<div class="mus-bism qb" aria-label="بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ">
-      <span class="bism-text" aria-hidden="true" style="font-family:'${bismFam}'">${BISM_GLYPHS.map(g => `<span>${g}</span>`).join('')}</span>
+      <span class="bism-text" aria-hidden="true">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
       <span class="calligraphy" aria-hidden="true">${opening}</span>
     </div>`;
   }
 
   // ترسم الصفحة سطرًا-بسطر: كل كلمة في ‎.ms-seg‎، وعلامة نهاية الآية ‎.ms-num ms-seg‎
   function renderPageHtml(page) {
-    const fam = qcfFamily(page.pageNumber);
-    const bismFam = qcfFamily(1);
+    const [family, lines] = layout[page];
     let out = '';
-    if (page.startsWithBismillah) {
-      out += renderSurahSeparator(page.startsWithBismillah.surahName);
-      out += renderBismLine(bismFam);
-    }
-    for (const line of page.lines) {
-      if (line.kind === 'title') { out += renderSurahSeparator(line.name, line.surah); continue; }
-      if (line.kind === 'bism')  { out += renderBismLine(bismFam); continue; }
-      const centerAttr = line.center ? ' data-center="1"' : '';
-      out += `<div class="msline${line.center ? ' center' : ''}" data-ln="${line.lineNumber}"${centerAttr}>`;
+    for (const [i, line] of lines.entries()) {
+      if (line === 0) { out += renderBismLine(); continue; }
+      if (typeof line === 'number') { out += renderSurahSeparator(SURAH_AR[line - 1], line); continue; }
+      const center = page <= 2 || centered.has(page + ':' + (i + 1));
+      out += `<div class="msline${center ? ' center' : ''}" data-ln="${i + 1}"${center ? ' data-center="1"' : ''}>`;
       out += '<span class="ms-hl" aria-hidden="true"></span>';
-      (line.segments || []).forEach((seg, si) => {
-        const words = (seg.endMarker && seg.endCode) ? seg.codes.concat([seg.endCode]) : seg.codes.slice();
-        words.forEach((w, wi) => {
-          const isNum = wi === words.length - 1 && seg.endMarker;
-          const cls = [
-            'ms-seg',
-            isNum && 'ms-num',
-            !isNum && wi === 0 && seg.hizbMark && 'ms-hizb'
-          ].filter(Boolean).join(' ');
-          const wk = isNum ? '' : `${page.pageNumber}:${line.lineNumber}:${si}:${wi}`;
-          out += `<span class="${cls}" data-s="${seg.surah}" data-a="${seg.ayah}"${wk ? ` data-w="${wk}"` : ''}${wi === 0 && !isNum ? ` role="button" tabindex="-1" aria-label="سورة ${SURAH_AR[seg.surah-1] || seg.surah} الآية ${seg.ayah}"` : ''}>${w}</span>`;
+      line.forEach(([s, a, words, number, quarter], si) => {
+        const attrs = `data-s="${s}" data-a="${a}"`;
+        if (quarter) out += `<span class="ms-seg ms-hizb" ${attrs}>${quarter}</span>`;
+        Array.from(words).forEach((word, wi) => {
+          const label = wi === 0 ? ` role="button" tabindex="-1" aria-label="سورة ${SURAH_AR[s-1]} الآية ${a}"` : '';
+          out += `<span class="ms-seg" ${attrs} data-w="${page}:${i + 1}:${si}:${wi}"${label}>${word}</span>`;
         });
+        if (number) out += `<span class="ms-seg ms-num" ${attrs}>${number}</span>`;
       });
       out += '</div>';
     }
-    return `<div class="mus-text" style="font-family:'${fam}','Amiri Quran',serif" data-page="${page.pageNumber}">${out}</div>`;
+    return `<div class="mus-text" style="font-family:'${family}','Amiri Quran',serif" data-page="${page}">${out}</div>`;
   }
 
   // شاشة كاملة مثل المحراب: ارتفاع السطر = ارتفاع الشاشة ÷ ١٥، والخط أكبر ما يسمح به العرض
@@ -272,14 +263,13 @@
   async function renderPage(container, pageNum, opts = {}) {
     container.innerHTML = '<div class="mus-loading"><div class="u-spin"></div></div>';
     try {
-      const [page] = await Promise.all([fetchPage(pageNum), ensurePageFont(pageNum)]);
+      await ensurePageFont(pageNum);
       if (!container.isConnected) return;
-      if (page.startsWithBismillah || page.lines.some(line => line.kind === 'bism')) await ensurePageFont(1);
       if (opts.background && window.requestIdleCallback) {
         await new Promise(resolve => requestIdleCallback(resolve, { timeout: 150 }));
       }
       if (!container.isConnected) return;
-      container.innerHTML = renderPageHtml(page);
+      container.innerHTML = renderPageHtml(pageNum);
       const textEl = container.querySelector('.mus-text');
       const fit = measurePage(textEl, pageNum);
       if (fit) applyFit(textEl, fit);
@@ -294,7 +284,7 @@
           });
         });
       }
-      return page;
+      return pageNum;
     } catch (e) {
       container.innerHTML = `<div class="u-empty"><div class="icon">⚠️</div><div>تعذّر تحميل الصفحة.</div><div class="sub">${e.message || ''}</div></div>`;
       throw e;
@@ -340,8 +330,11 @@
   if (rail && 'ResizeObserver' in window) new ResizeObserver(refitPages).observe(rail);
   else window.addEventListener('resize', refitPages);
 
+  // Warm the opening pages and the common headings during sign-in.
+  loadHeadings();
+  ensurePageFont(1).catch(() => {});
   global.MushafView = {
-    renderSurahSeparator, renderPage, applyHighlights, paintHighlights, pagesForRange, ensurePageFont, fetchPage,
-    qcfFamily, measurePage, SURAH_AR, pageUrl:PAGE_URL, fontUrl:qcfUrl
+    renderSurahSeparator, renderPage, applyHighlights, paintHighlights, pagesForRange, ensurePageFont,
+    warmAround, qcfFamily, measurePage, SURAH_AR, fontUrl:qcfUrl, fontUrls, headingUrl
   };
 })(window);

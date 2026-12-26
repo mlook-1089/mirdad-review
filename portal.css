@@ -138,13 +138,21 @@ body.immersive{
  display:flex;flex-direction:column;height:100%;width:100%;scrollbar-width:thin;overflow-y:auto;overflow-x:hidden;
  touch-action:pan-y pinch-zoom;
  padding:2px 2.6% 8px;text-align:justify;text-align-last:center;
- font:clamp(20px,min(5.7vw,3.4dvh),34px)/2 'Amiri Quran','Traditional Arabic',serif;
+ font:clamp(20px,min(5.7vw,3.4dvh),34px)/1.86 'Amiri Quran','Traditional Arabic',serif;
 }
+.sheet .plain.fits{touch-action:pinch-zoom}
 .plain>div{margin:auto 0}
 .plain .ms-seg{font:inherit;white-space:normal}
 .plain .h-matched{color:var(--ok)}
 .plain .bism{text-align:center;color:var(--margin-ink)}
+/* A fitted page has no vertical scroll. Keep slightly diagonal turns with
+   the reader, while preserving browser pinch zoom and native scrolling of .plain. */
 .mus-full .sheet .mus-text{padding:0 2.6% 0 1.95%}
+.msline > .ms-seg{direction:rtl;unicode-bidi:bidi-override}
+.mus-bism.qb .bism-text{font-family:'Amiri Quran',serif}
+@media(min-height:521px){
+ .sheet .mus-text,#mushafRail:has(#mushafStage .mus-text){touch-action:pinch-zoom}
+}
 /* Keep the page font’s original verse ornaments, with dark numerals on light paper. */
 @supports (background-clip:text){
  @media screen and (forced-colors:none){
