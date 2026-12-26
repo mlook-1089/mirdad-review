@@ -53,7 +53,8 @@ module.exports=async function handler(req,res){
       check(+expiration>Date.now()&&equal(sign([uid,ver,expiration].join('.')),mac||'')&&
         (teacher?uid==='teacher':!!uid),'أدخل رمزك للمتابعة.',401);
     }else{
-      check(/^\d{5}$/.test(input),'أدخل خمسة أرقام.',400);
+      if(teacher)check(/^\d{5}$/.test(input),'أدخل خمسة أرقام.',400);
+      else check(/^\d{4,5}$/.test(input),'أدخل أربعة أو خمسة أرقام.',400);
       if(process.env.VERCEL||process.env.DATABASE_URL){
         const {neon}=require('@neondatabase/serverless');
         const sql=neon(process.env.DATABASE_URL);

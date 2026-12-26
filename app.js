@@ -286,10 +286,10 @@ function displayPage(p){
   $('sheetNumber').textContent='ص '+toAr(p);
   const start=bookPages[p-1].start;
   const part=S.parts.findLastIndex(group=>!S.before(start,group[0].start))+1;
-  $('folioNumber').textContent=toAr(p);
+  $('folioNumber').textContent=p;
   $('folio').setAttribute('aria-label','صفحة '+toAr(p)+'، فتح فهرس المصحف');
-  $('folioSurah').textContent='سورة '+QuranHelpers.surahName(start.s);
-  $('folioPart').textContent='الجزء '+toAr(part);
+  $('folioSurah').textContent=QuranHelpers.surahName(start.s);
+  $('folioPart').textContent='الجزء '+part;
   $('recordBtn').hidden=!active;
   $('freeBtn').hidden=!!active;
   $('history').hidden=!!free;
@@ -343,7 +343,8 @@ function toggleControls(){
   }
   armDismiss();
 }
-rail.onclick=e=>{
+$('mushafCard').onclick=e=>{
+  if(e.target.closest('button'))return;
   if(Listen.tap(e.target))return;
   const word=e.target.closest('.ms-seg');
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
@@ -890,7 +891,7 @@ function showDailyRange(){
   $('title').textContent=pages.length?state+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
 }
 function render(){
-  const s=students[0],firstOpen=!pageNumber;
+  const s=students[0];
   currentStudentId=s.id;
   adoptDraft();
   $('reader').hidden=false;
@@ -915,7 +916,6 @@ function render(){
   if(free)goToPage(pageNumber);
   else if(restore)jump(place);
   else goToPage((todo[0]||pages[0]||S.upcoming(s,date)?.pages[0]||{page:readPlace()?MUSHAF_INDEX[coordKey(readPlace())]:1}).page);
-  if(firstOpen)document.body.classList.add('controls');
   startOfflineDownload();
   retryPending();
 }

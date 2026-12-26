@@ -85,33 +85,46 @@ html.dark .xl-table tr.row-err{background:#3e1b19}
 #recordBtn svg{width:21px;height:21px}
 #recordBtn.on{background:#a13c33}
 #recordBtn:not(.on) time{display:none}
-/* Keep the rail full width so swiping and scroll snapping share one page size. */
-/* Reserve the dock even when hidden. Resizing the rail refits every line of the mushaf. */
-body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
+/* The paper has fixed margins. Tapping only reveals overlays, never refits the text. */
+body.immersive{
+ overflow:hidden;overscroll-behavior:none;
+ --foot-height:max(8.25dvh,calc(46px + env(safe-area-inset-bottom)));
+ --dock-bottom:calc(var(--foot-height) + 4px);
+}
 .immersive #reader,.immersive #reading,.immersive .book{height:100dvh;overflow:hidden}
-.immersive:has(#recState:not([hidden])){--reader-space:107px}
-.immersive.listening #reading{--reader-space:calc(var(--listen-height,130px) - env(safe-area-inset-bottom) + 5px)}
 .immersive #mushafCard{
- --page-width:min(100%,clamp(425px,76dvh,800px));
- --paper-edge:#d8c59e;--margin-ink:#795630;--paper-shade:#f6efde;
+ --page-width:min(100%,clamp(320px,58dvh,800px));
+ --paper-edge:#ae8960;--margin-ink:#947c65;--folio-fill:#f5e9dc;
+ --mus-paper:#fffbf7;--mus-ink:#070503;
  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
- margin:0;padding:env(safe-area-inset-top) 0 calc(var(--reader-space) + env(safe-area-inset-bottom));
- height:100dvh;width:100%;border:none;border-radius:0;max-width:none;max-height:none;aspect-ratio:auto;box-shadow:none;
+ margin:0;padding:0;height:100dvh;width:100%;border:0;border-radius:0;
+ max-width:none;max-height:none;aspect-ratio:auto;box-shadow:none;-webkit-tap-highlight-color:transparent
 }
-.dark .immersive #mushafCard{--paper-edge:#455348;--margin-ink:#debf8f;--paper-shade:#1c3027}
+.dark .immersive #mushafCard{
+ --paper-edge:#c29f72;--margin-ink:#debf8f;--folio-fill:#20362c;--mus-paper:#10201b;--mus-ink:#e8e2ce
+}
+.folio-bar,.folio-foot{
+ flex:none;display:flex;justify-content:space-between;width:var(--page-width);
+ padding-inline:clamp(10px,min(3vw,1.75dvh),24px);color:var(--margin-ink)
+}
 .folio-bar{
- flex:none;display:grid;grid-template-columns:40px 1fr auto 1fr 40px;align-items:center;
- width:var(--page-width);padding:3px 5px;color:var(--margin-ink);border-bottom:1px solid var(--paper-edge);
- font:600 15px/1.4 'IBM Plex Sans Arabic',sans-serif;
+ align-items:end;height:max(9.9dvh,calc(env(safe-area-inset-top) + 36px));
+ padding-bottom:1.26dvh;font:500 clamp(14px,min(3.5vw,1.85dvh),22px)/1.4 var(--ui)
 }
-.folio-bar>span:last-of-type{text-align:end}
-.folio-bar button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;color:inherit;padding:0;background:none;border:0}
-.folio-bar button:not(:disabled):hover{background:var(--paper-shade)}
-.folio-bar #folio{padding-inline:14px;min-width:76px;font-weight:700}
-#folio svg{width:16px}
-#folioNumber{font-size:17px}
-.immersive:has(#recordBtn:is(.on,:disabled)) .folio-bar{pointer-events:none}
-.immersive:has(#recordBtn:is(.on,:disabled)) .folio-bar svg{opacity:.35}
+.folio-foot{height:var(--foot-height);align-items:start;padding-top:clamp(0px,calc(2.37dvh - 22px),16px)}
+.folio-turn{display:flex;gap:4px}
+.folio-foot button{
+ display:grid;place-items:center;color:inherit;padding:0;background:none;border:none;min-height:44px;min-width:44px
+}
+.folio-foot button:not(:disabled):hover{background:var(--folio-fill)}
+#folio{width:clamp(66px,min(16.2vw,9.4dvh),100px);color:var(--paper-edge)}
+#folio svg,#folioNumber{grid-area:1/1}
+#folio svg{width:100%}
+#folioNumber{font:500 clamp(15px,min(3.9vw,2.15dvh),24px)/1 var(--ui);color:var(--mus-ink)}
+.immersive:not(.controls) :is(.folio-turn,#dailyLine),.immersive:has(#recordBtn:is(.on,:disabled)) .folio-turn{visibility:hidden}
+.immersive:has(#recordBtn:is(.on,:disabled)) #folio{pointer-events:none}
+.immersive.listening #mushafCard{padding-bottom:var(--listen-height,130px)}
+.immersive.listening .folio-foot{height:44px;padding-block:0}
 #mushafRail{
  display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;width:100%;flex:1;min-height:0;
  scrollbar-width:none;overscroll-behavior:contain;outline:none;-webkit-tap-highlight-color:transparent
@@ -137,26 +150,22 @@ body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
 .plain .mus-sep{font:700 21px/1.65 Amiri,serif;margin:18px 0}
 .plain .mus-sep:first-child{margin-top:0}
 .plain .bism{text-align:center;color:var(--margin-ink)}
-.mus-full .sheet .mus-text{padding-block:6px}
+.mus-full .sheet .mus-text{padding:0 2.6% 0 1.95%}
+/* Keep the page font’s original verse ornaments, with dark numerals on light paper. */
+@supports (background-clip:text){
+ @media screen and (forced-colors:none){
+  html:not(.dark) .msline .ms-num:not(.h-matched,.h-partial,.h-missing,.h-current){
+   --center:calc(50% + var(--mx,0px)) calc(50% + var(--my,0px));
+   background:radial-gradient(circle at var(--center),var(--mus-ink) calc(var(--md,1em)*.32),#9c7953 calc(var(--md,1em)*.4)),
+              radial-gradient(circle at var(--center),var(--folio-fill) calc(var(--md,0px)*.39),transparent calc(var(--md,0px)*.41));
+   background-clip:text,border-box;color:transparent
+  }
+ }
+}
 .sheet .mus-sep .m:before{content:'';display:inline-block;width:11px;height:11px;vertical-align:middle;transform:rotate(45deg);background:var(--margin-ink);clip-path:polygon(50% 0,64% 29%,100% 0,71% 36%,100% 50%,71% 64%,100% 100%,64% 71%,50% 100%,36% 71%,0 100%,29% 64%,0 50%,29% 36%,0 0,36% 29%)}
 .sheet .mus-sep .m:first-child{text-align:start}
 .sheet .mus-sep .row{padding:0 12px}
 .mus-full .sheet .mus-text>.mus-sep{font-size:clamp(16px,calc(var(--lh) * .51),28px)}
-@media(min-width:800px){
- .immersive #mushafCard{
-  background:linear-gradient(90deg,#5545280b,transparent 32%,transparent 68%,#5545280b),var(--paper-shade)
- }
- .immersive #mushafCard:before{
-  content:'';position:absolute;inset-block:0;width:calc(var(--page-width) + 24px);background:var(--mus-paper);
-  border-inline:1px solid var(--paper-edge);box-shadow:0 0 0 5px var(--mus-paper),0 0 0 6px var(--paper-edge),0 0 40px #39290c19
- }
- .folio-bar{position:relative;padding-block:6px;font-size:16px}
- .sheet .mushaf-stage{background:none}
-}
-@media(max-width:359px){
- .folio-bar{font-size:13px;grid-template-columns:36px 1fr auto 1fr 36px}
- .folio-bar #folio{min-width:66px;padding-inline:6px}
-}
 @media(max-height:520px){
  .sheet .mushaf-stage{overflow-y:auto}
  .mus-full .sheet .mus-text{min-height:390px}
@@ -169,7 +178,7 @@ body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
   transition:opacity .18s ease,transform .22s ease,visibility 0s
 }
 .immersive .dock{
-  bottom:calc(env(safe-area-inset-bottom) + 9px);padding:5px;gap:4px;
+  bottom:var(--dock-bottom);padding:5px;gap:4px;
   width:min(278px,calc(100% - 18px));border-radius:32px;
 }
 .dock button,.dock #history{border:0;border-radius:24px;min-height:44px;height:44px;font-size:15px}
@@ -180,7 +189,7 @@ body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
 .dock svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .dock :is(#recordBtn,#backToPlan,#freeBtn){font-size:15px;gap:7px;white-space:nowrap;padding:0 8px;flex:1}
 .dock #recordBtn svg{height:18px;width:18px}
-.immersive :is(#initPanel,#currentResult){bottom:calc(70px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px))}
+.immersive :is(#initPanel,#currentResult){bottom:calc(var(--dock-bottom) + 62px);width:min(360px,calc(100vw - 24px))}
 .immersive #initPanel{z-index:7}
 .immersive:has(#recordBtn:is(.on,:disabled)) :is(#history,#more,#backToPlan){display:none}
 .immersive:has(#recordBtn.on) .dock{width:236px}
@@ -198,6 +207,8 @@ body.immersive{overflow:hidden;overscroll-behavior:none;--reader-space:72px}
 @media(prefers-reduced-motion:reduce){.immersive *{transition:none!important}}
 
 .ms-seg.ward-start,.ms-seg.ward-end{position:relative}
+.immersive:not(.controls) .mushaf-card:not(.mus-hide-unread) .ward-start::before,
+.immersive:not(.controls) .mushaf-card:not(.mus-hide-unread) .ward-end::after{visibility:hidden}
 .ward-start::before,.ward-end::after{
   position:absolute;content:'';width:.36em;height:.36em;border-radius:50%;
   pointer-events:none;z-index:2;top:max(0px,calc(50% - .89em))

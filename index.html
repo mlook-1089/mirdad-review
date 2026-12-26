@@ -10,17 +10,17 @@
 <link rel="preload" href="/fonts/alexandria.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css?v=48">
-<link rel="stylesheet" href="portal.css?v=49">
-<link rel="stylesheet" href="ui.css?v=48">
+<link rel="stylesheet" href="portal.css?v=50">
+<link rel="stylesheet" href="ui.css?v=50">
 <link rel="stylesheet" href="reader-panel.css?v=48">
-<link rel="stylesheet" href="listen.css?v=48">
+<link rel="stylesheet" href="listen.css?v=50">
 </head>
 <body data-page="index" data-role="student">
 
 <div class="net-bar" id="netBar" role="status"></div>
 <header id="siteHeader"></header>
 <main id="gate" hidden></main>
-<script src="entry.js?v=48"></script>
+<script src="entry.js?v=50"></script>
 <main id="reader" hidden><div id="optionsHome" hidden><section id="options"><section class="wardRange"><small id="hello"></small><h1 id="title"></h1>
 <div class="wardMeter"><div class="track"><i id="progress"></i></div><b id="remaining"></b></div></section><div id="empty" hidden></div>
 <div class="pageActions"><button id="musPrev"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>السابق</button><span id="sheetNumber"></span><button id="musNext">التالي<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 10H3m6-6-6 6 6 6"/></svg></button></div>
@@ -34,18 +34,30 @@
 </section></div>
 <section id="reading"><div class="book">
   <div class="mushaf-card mus-full" id="mushafCard">
-    <nav class="folio-bar" aria-label="تصفّح المصحف">
-      <button id="pagePrev" aria-label="الصفحة السابقة"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-      <span id="folioSurah"></span>
+    <div class="folio-bar"><span id="folioPart"></span><span id="folioSurah"></span></div>
+    <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
+    <nav class="folio-foot" aria-label="تصفّح المصحف">
+      <div class="folio-turn">
+        <button id="pagePrev" aria-label="الصفحة السابقة"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="pageNext" aria-label="الصفحة التالية"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      </div>
       <button id="folio" title="فهرس المصحف" aria-haspopup="dialog">
-        <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h12M3 12h12M3 18h12M19 6h1m-1 6h1m-1 6h1"/></svg>
-        <span id="folioNumber"></span>
+        <svg viewBox="0 0 96 38" fill="none" stroke="currentColor" stroke-width=".85" aria-hidden="true">
+          <rect x="2" y="2" width="92" height="34" rx="17" fill="var(--folio-fill)"/>
+          <g id="folioFlourish" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M25 2.2C14 3 10 10 12 15Q13 18 9 19Q13 20 12 23C10 28 14 35 25 35.8M13 6Q7 9 8 14C8 17 4 17 4.5 14.5Q5 13 6 14M13 32Q7 29 8 24C8 21 4 21 4.5 23.5Q5 25 6 24"/>
+            <path d="M6.5 19C10.5 18 8.5 14.5 10.5 12.5Q10 18 14 19Q10 20 10.5 25.5C8.5 23.5 10.5 20 6.5 19ZM6 19l-2.6-2.4L1 19l2.4 2.4Z" fill="currentColor" fill-opacity=".3"/>
+            <path d="M17 6Q11 8 14 13M17 32Q11 30 14 25M8.5 11Q11 11 10.5 8M8.5 27Q11 27 10.5 30"/>
+          </g>
+          <use href="#folioFlourish" transform="translate(96 0) scale(-1 1)"/>
+          <rect x="14" y="3.6" width="68" height="30.8" rx="15.4"/>
+          <rect x="16.3" y="5.2" width="63.4" height="27.6" rx="13.8" stroke-width=".55"/>
+        </svg>
+        <span id="folioNumber" dir="ltr"></span>
       </button>
-      <span id="folioPart"></span>
-      <button id="pageNext" aria-label="الصفحة التالية"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     </nav>
-        <progress id="dailyLine" aria-label="إنجاز ورد اليوم" max="1" value="0"></progress><div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
-</div><div class="dock" role="group" aria-label="أدوات التسميع"><div class="mus-sep"><div class="in"><div class="row">
+    <progress id="dailyLine" aria-label="إنجاز ورد اليوم" max="1" value="0"></progress>
+  </div><div class="dock" role="group" aria-label="أدوات التسميع"><div class="mus-sep"><div class="in"><div class="row">
 <button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>وردي</button><button id="freeBtn" hidden>تسميع حر</button><button id="pauseBtn" hidden aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8.5 5v14M15.5 5v14"/><path class="g" d="M8 5l11 7-11 7Z"/></svg><span>متابعة</span></button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
@@ -81,5 +93,5 @@
 <script src="live-audio.js?v=44"></script>
 <script src="mushaf-view.js?v=48"></script>
 <script src="hifz-data.js?v=46"></script><script src="hifz-engine.js?v=46"></script><script src="hifz-draw.js?v=46"></script>
-<script src="reader-tools.js?v=48"></script><script src="offline.js?v=49"></script><script src="app.js?v=48"></script><script src="listen.js?v=48"></script>
+<script src="reader-tools.js?v=50"></script><script src="offline.js?v=50"></script><script src="app.js?v=50"></script><script src="listen.js?v=48"></script>
 </body></html>

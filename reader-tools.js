@@ -26,7 +26,10 @@ function highlightPlace(stage,v){
   stage.querySelectorAll('.located').forEach(n=>n.classList.remove('located'));
   if(!v)return;
   const words=targetWords(stage,v);
-  for(const word of words)word.classList.add('located');
+  // A jump to the start of a page needs no highlight.
+  if(coordKey(v)!==coordKey(bookPages[pageNumber-1].start)){
+    for(const word of words)word.classList.add('located');
+  }
   const plain=stage.querySelector('.plain');
   if(plain&&words.length)plain.scrollTop=words[0].offsetTop-plain.clientHeight/3;
 }

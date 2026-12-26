@@ -4,8 +4,8 @@
   const portals = {
     index: {
       name: 'الطالب', url: '/', icon: 'M12 3 1 8l11 5 11-5zM5 10v6q7 6 14 0v-6M22 9v7',
-      description: 'أدخل رمزك لفتح المصحف ومتابعة وردك اليومي.',
-      action: 'فتح المصحف', help: 'يرسل لك معلّم الحلقة رمزًا خاصًا من خمسة أرقام. إذا فقدته، اطلب منه تجديد الرمز.',
+      description: 'أدخل رمزك من ٤ أو ٥ أرقام لفتح المصحف ومتابعة وردك.',
+      action: 'فتح المصحف', help: 'يرسل لك معلّم الحلقة رمزًا خاصًا بك. إذا فقدته، اطلب منه تجديد الرمز.',
       privacy: 'يبقى صوتك على جهازك أثناء التسميع'
     },
     teacher: {
@@ -21,6 +21,8 @@
   };
   const page = document.body.dataset.page;
   const current = portals[page];
+  const student = page === 'index';
+  const lengthHint = student ? 'أربعة أو خمسة أرقام' : 'خمسة أرقام';
   const icon = path => `<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
   const eye = 'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0';
   const theme = document.documentElement.classList;
@@ -60,10 +62,10 @@
           </button>
         </div>
         <div class="pass" dir="ltr">
-          <input type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" id="code" aria-describedby="pinHint error">
+          <input type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{${student ? '4,5' : '5'}}" minlength="${student ? 4 : 5}" maxlength="5" id="code" aria-describedby="pinHint error">
           <div id="digits" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
-        <span class="sr-only" id="pinHint">يتكوّن الرمز من خمسة أرقام</span>
+        <span class="sr-only" id="pinHint">يتكوّن الرمز من ${lengthHint}</span>
         <p id="error" role="alert"></p>
         <button class="primary wide">${current.action}${icon('M20 12H4m7-7-7 7 7 7')}</button>
         <details class="help">
@@ -86,14 +88,17 @@
   const reveal = document.getElementById('reveal');
   function paint() {
     const start = input.selectionStart, end = input.selectionEnd;
+    // Student codes can end after the fourth digit. Keep a single native input for either length.
+    digits[4].hidden = student && input.value.length < 5;
     digits.forEach((digit, i) => {
       digit.textContent = input.value[i] ? (input.type === 'password' ? '•' : input.value[i]) : '';
-      digit.classList.toggle('current', start === end ? i === Math.min(start, 4) : i >= start && i < end);
+      digit.classList.toggle('current', start === end ? i === Math.min(start, digits[4].hidden ? 3 : 4) : i >= start && i < end);
     });
   }
+  paint();
   input.oninvalid = e => {
     e.preventDefault();
-    document.getElementById('error').textContent = 'أدخل رمز الدخول المكوّن من خمسة أرقام.';
+    document.getElementById('error').textContent = 'أدخل رمز الدخول المكوّن من ' + lengthHint + '.';
     input.focus();
   };
   input.oninput = () => {
@@ -104,7 +109,7 @@
   };
   input.addEventListener('click', e => {
     if (e.detail && input.selectionStart === input.selectionEnd) {
-      const index = Math.min(Math.floor(5 * e.offsetX / input.clientWidth), input.value.length);
+      const index = Math.min(Math.floor((digits[4].hidden ? 4 : 5) * e.offsetX / input.clientWidth), input.value.length);
       input.setSelectionRange(index, index + 1);
     }
     paint();

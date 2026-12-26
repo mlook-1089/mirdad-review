@@ -66,5 +66,21 @@ test('independent accounts, authorization, revision, record and revocation',asyn
  await admin('reset',{id:s.id});
  assert.equal((await submit({})).status,401);
  assert.equal((await call('student','login',{code:a.out.code})).status,401);
+ // A shorter code is valid only for the student whose stored digest matches.
+ const data=JSON.parse(fs.readFileSync(process.env.MIRDAD_DB));
+ const account=data.students.find(row=>row.id===s.id);
+ const code='6472';
+ account.secret='v2:'+require('node:crypto').createHmac('sha256','x'.repeat(32)).update('student:'+code).digest('hex');
+ fs.writeFileSync(process.env.MIRDAD_DB,JSON.stringify(data));
+ const short=await call('student','login',{code});
+ assert.equal(short.status,200);
+ assert.deepEqual(short.out.students.map(v=>v.id),[s.id]);
+ assert.equal((await call('student','login',{code:'6473'})).status,401);
+ assert.equal((await call('student','login',{code:'647'})).status,400);
+ assert.equal((await call('teacher','login',{code})).status,400);
+ assert.equal((await call('student','login',{code:b.out.code})).status,200);
+ await admin('reset',{id:s.id});
+ assert.equal((await call('student','load',{},short.cookie)).status,401);
+ assert.equal((await call('student','login',{code})).status,401);
  fs.unlinkSync(process.env.MIRDAD_DB);fs.rmdirSync(dir);
 });

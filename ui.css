@@ -39,7 +39,7 @@ body:has(#gate:not([hidden])) #siteHeader>.line{min-height:0;padding:calc(36px +
 #reveal[aria-pressed=false] svg+svg,#reveal[aria-pressed=true] svg:first-child{display:none}
 .pass{position:relative}
 #code{position:absolute;inset:0;height:100%;opacity:0;cursor:text;font-size:22px}
-#digits{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;pointer-events:none}
+#digits{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;pointer-events:none}
 #digits i{
  display:grid;place-items:center;height:68px;border:1.5px solid var(--line2);background:var(--card);border-radius:12px;
  color:var(--ink);font:600 26px/1 var(--ui);box-shadow:0 2px 3px #152f2c05;transition:.14s
@@ -279,7 +279,7 @@ body[data-page=admin] #stats>div:last-child svg{background:var(--brand-soft);col
 }
 /* Student controls use the same octagon, paper and rules as the surah headings. */
 .immersive .dock{
- --mus-paper:#fbf6e9;--mus-ink:#6b4a2b;--tool:#805b31;--tint:#f0e4d8;
+ --mus-paper:#fffbf7;--mus-ink:#6b4a2b;--tool:#805b31;--tint:#f0e4d8;
  display:block;border:0;background:transparent;box-shadow:none;border-radius:0;padding:0;
  width:min(399px,calc(100vw - 20px));filter:drop-shadow(0 2px 4px #3a27152b)
 }
@@ -322,7 +322,7 @@ html.dark .immersive .dock{--mus-paper:#10201b;--mus-ink:#e8e2ce;--tool:#d9b98c;
 #pauseBtn .g{fill:currentColor}
 .immersive:has(#pauseBtn.go) .dock{width:276px}
 .immersive :is(#recState,#initPanel,#currentResult){
- --mus-paper:#fbf6e9;--mus-ink:#362817;--frame:#6b4a2b;--gold:#8a6538;--fine:#dbcaac;--muted:#705c42;
+ --mus-paper:#fffbf7;--mus-ink:#362817;--frame:#6b4a2b;--gold:#8a6538;--fine:#dbcaac;--muted:#705c42;
  --good:#1c6b47;--care:#8a4b0c;--alert:#913d2f;color:var(--mus-ink)
 }
 html.dark .immersive :is(#recState,#initPanel,#currentResult){
@@ -330,7 +330,7 @@ html.dark .immersive :is(#recState,#initPanel,#currentResult){
  --good:#8ae2b5;--care:#f0c27a;--alert:#f1a38c
 }
 #recState{
- position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(71px + env(safe-area-inset-bottom));
+ position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--dock-bottom) + 62px);
  display:flex;align-items:center;gap:8px;padding:3px 13px;min-height:28px;max-width:calc(100vw - 20px);
  background:var(--mus-paper);border:1px solid var(--fine);border-radius:15px;pointer-events:none;
  font-size:14px;font-weight:600;line-height:1.5;white-space:nowrap;transition:bottom .2s ease
