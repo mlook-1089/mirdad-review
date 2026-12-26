@@ -12,12 +12,6 @@ const toAr = n => QuranHelpers.toArabicNum(n);
 
 const labels = { unverified: 'تعذر التحقق', complete: 'مكتمل', incomplete: 'ناقص', wrong: 'مقدار مخالف' };
 /* ============ الوضع الليلي ============ */
-(function initTheme() {
-  try {
-    const saved = localStorage.getItem('mirdad-theme');
-    if (saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
-  } catch (e) {}
-})();
 $('themeBtn').onclick = () => {
   document.documentElement.classList.toggle('dark');
   try { localStorage.setItem('mirdad-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light'); } catch (e) {}
@@ -110,7 +104,7 @@ async function enter(code){
       mergeQueued();
     }
     $('gate').hidden=true;
-    $('code').value='';
+    $('login').reset();
     $('exit').hidden=false;
     render();
   }catch(e){
@@ -119,19 +113,11 @@ async function enter(code){
     $('gate').hidden=false;
     $(role==='teacher'?'desk':'reader').hidden=$('exit').hidden=$('history').hidden=true;
     $('error').textContent=!code&&e.status===401?'':failure(e);
+    if(code&&e.status===401){$('code').focus();$('code').select()}
     if(!e.status) console.error(e);
   }finally{$('login').querySelector('.primary').disabled=false}
 }
-$('code').oninput=e=>{
-  const input=e.target;
-  input.value=input.value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15)).replace(/[^0-9]/g,'').slice(0,5);
-};
 $('login').onsubmit=e=>{e.preventDefault();enter($('code').value.trim())};
-$('reveal').onclick=()=>{
-  const hide=$('code').type==='text';
-  $('code').type=hide?'password':'text';
-  $('reveal').textContent=hide?'إظهار':'إخفاء';
-};
 $('exit').onclick=async()=>{
   if(role==='student'&&(busy||recording||$('recordBtn').disabled)) return toast('أنهِ التسجيل أولًا.');
   try{await api('logout');if(role==='student')forgetStudent();location.reload()}catch(e){toast(failure(e),'bad')}
@@ -180,6 +166,22 @@ if('serviceWorker'in navigator) navigator.serviceWorker.register('/sw.js').catch
 const pillClass={complete:'ok',incomplete:'warn',wrong:'bad',unverified:''};
 
 const paths={"moon":"M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z","logout":"M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4","add":"M12 5v14M5 12h14","upload":"M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5","download":"M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5","class":"M4 21V10Q4 6 12 2q8 4 8 8v11ZM9 21v-7q0-2 3-4 3 2 3 4v7","people":"M15 20v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4a4 4 0 0 1 0 7m1 2q5 1 5 7","check":"M4 12l5 5L20 6","book":"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14","copy":"M9 9h11v12H9zM15 6V3H4v12h2","arrow":"M19 12H4m6-6-6 6 6 6","clock":"M12 3a9 9 0 1 0 .01 0M12 7v5l4 2"};
+Object.assign(paths, {
+  history: 'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+  key: 'M21 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 12l-9 9m2-2 2 2m0-5 2 2',
+  edit: 'M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+  more: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6',
+  plan: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
+  bookmark: 'M6 4h12v17l-6-5-6 5z',
+  list: 'M4 6h11M4 12h11M4 18h11M19 6h1m-1 6h1m-1 6h1',
+  mic: 'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4'
+});
+function emptyState(icon, title, text=''){
+  return '<div class="empty">'+glyph(icon)+'<b>'+esc(title)+'</b>'+esc(text)+'</div>';
+}
 function glyph(k){return '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
 function metrics(items){
  $('stats').innerHTML=items.map(([label,value,k])=>'<div>'+glyph(k)+'<span>'+label+'</span><strong>'+toAr(value)+'</strong></div>').join('');

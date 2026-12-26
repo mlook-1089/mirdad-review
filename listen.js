@@ -144,6 +144,11 @@ const Listen=(()=>{
     else play('word',v,w);
     return true;
   }
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      if(on()) $('reading').style.setProperty('--listen-height', $('listenBar').offsetHeight+'px');
+    }).observe($('listenBar'));
+  }
   function open(){
     if(locked())return;
     closeModal();
@@ -152,7 +157,7 @@ const Listen=(()=>{
     highlightPlace($('mushafStage'),null);
     if(navigator.audioSession)navigator.audioSession.type='playback';
     picked=null;show();
-    window.dispatchEvent(new Event('resize'));
+    if (!('ResizeObserver' in window)) window.dispatchEvent(new Event('resize'));
     loadTimes(reciter).catch(()=>{});
     $('listenClose').focus({preventScroll:true});
   }
@@ -163,7 +168,7 @@ const Listen=(()=>{
     if(navigator.audioSession)navigator.audioSession.type='auto';
     document.body.classList.remove('listening');
     document.body.classList.add('controls');
-    window.dispatchEvent(new Event('resize'));
+    if (!('ResizeObserver' in window)) window.dispatchEvent(new Event('resize'));
     $('listenBtn').focus({preventScroll:true});
   }
 

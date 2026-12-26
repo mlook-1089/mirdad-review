@@ -245,16 +245,14 @@ function prepare(p){
   const body=document.createElement('div');
   body.className='mushaf-stage';
   const verses=QuranHelpers.rangeVerses(v.start,v.end);
-  body.innerHTML='<div class="plain">'+verses.map(a=>
-    (a.a===1?'<div class="chapter">سورة '+QuranHelpers.surahName(a.s)+'</div>'+
+  body.innerHTML='<div class="plain"><div>'+verses.map(a=>
+    (a.a===1?MushafView.renderSurahSeparator(QuranHelpers.surahName(a.s))+
      (a.s!==1&&a.s!==9?'<div class="bism">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':''):'')+
-    '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(drawable(a.text))+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div>';
+    '<span class="ms-seg" data-s="'+a.s+'" data-a="'+a.a+'">'+esc(drawable(a.text))+' ﴿'+toAr(a.a)+'﴾ </span>').join('')+'</div></div>';
   const exact=document.createElement('div');
   exact.className='mushaf-stage preparing';
   exact.setAttribute('aria-hidden','true');
-  const foot=document.createElement('small');
-  foot.className='folio';foot.textContent=toAr(p);
-  sheet.append(body,exact,foot);
+  sheet.append(body,exact);
   decoratePage(body,p);
   MushafView.renderPage(exact,p).then(()=>{
     if(!exact.isConnected||!exact.querySelector('.ms-seg'))return;
@@ -286,8 +284,12 @@ function displayPage(p){
   const v=assignment.pages[position];
   active=v?{...v,range:label(v),date,plan:free?free.id:students[0].plans.findLast(x=>x.start<=date).id}:null;
   $('sheetNumber').textContent='ص '+toAr(p);
-  $('restLabel').hidden=!!assignment.pages.length;
-  $('restLabel').textContent=S.upcoming(students[0],date)?'اليوم راحة':'قراءة حرة';
+  const start=bookPages[p-1].start;
+  const part=S.parts.findLastIndex(group=>!S.before(start,group[0].start))+1;
+  $('folioNumber').textContent=toAr(p);
+  $('folio').setAttribute('aria-label','صفحة '+toAr(p)+'، فتح فهرس المصحف');
+  $('folioSurah').textContent='سورة '+QuranHelpers.surahName(start.s);
+  $('folioPart').textContent='الجزء '+toAr(part);
   $('recordBtn').hidden=!active;
   $('freeBtn').hidden=!!active;
   $('history').hidden=!!free;
@@ -295,8 +297,8 @@ function displayPage(p){
   $('backToPlan').textContent=free&&!planned().pages.length?'خروج':'وردي';
   $('backToPlan').setAttribute('aria-label',free?'إنهاء التسميع الحر':'العودة إلى وردي');
   if(!recording)idleLabel();
-  $('musPrev').disabled=p===1;
-  $('musNext').disabled=p===604;
+  $('pagePrev').disabled=$('musPrev').disabled=p===1;
+  $('pageNext').disabled=$('musNext').disabled=p===604;
   $('currentResult').hidden=true;
 }
 const locked=()=>recording||busy||$('recordBtn').disabled;
@@ -347,7 +349,12 @@ rail.onclick=e=>{
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
   toggleControls();
 };
-$('indexOpen').onclick=openIndex;
+$('folio').onclick=$('indexOpen').onclick=openIndex;
+$('pagePrev').onclick=()=>stepMushaf(-1);
+$('pageNext').onclick=()=>stepMushaf(1);
+for(const [id,icon] of Object.entries({indexOpen:'list',freeBtn:'mic',freeOpen:'mic',planOpen:'plan',restartPage:'history',signOut:'logout'})){
+  $(id).insertAdjacentHTML('afterbegin',glyph(icon));
+}
 $('freeOpen').onclick=$('freeBtn').onclick=openFree;
 $('restartPage').onclick=()=>{closeModal();startRecitation()};
 // آخر خطة مرسومة، ولو لم يحن أول أيامها
@@ -377,6 +384,7 @@ $('more').onclick=()=>{
   const options=$('options');
   const place=readPlace();
   $('resumeVerse').textContent=place?'آخر موضع · '+refText(place):'آخر موضع';
+  $('resumeVerse').insertAdjacentHTML('afterbegin',glyph('bookmark'));
   $('resumeVerse').disabled=!place;
   $('planOpen').hidden=!drawnPlan();
   $('restartPage').hidden=!canResume();
@@ -385,7 +393,8 @@ $('more').onclick=()=>{
     armDismiss();
   });
   $('modalBody').append(options);
-  const themeLabel=()=>$('appearance').textContent=document.documentElement.classList.contains('dark')?'الوضع النهاري':'الوضع الليلي';
+  const themeLabel=()=>$('appearance').innerHTML=document.documentElement.classList.contains('dark')
+    ?glyph('sun')+'الوضع النهاري':glyph('moon')+'الوضع الليلي';
   themeLabel();
   $('appearance').onclick=()=>{$('themeBtn').click();themeLabel()};
   $('signOut').onclick=()=>$('exit').click();
@@ -395,7 +404,7 @@ $('musPrev').onclick=()=>{closeModal();stepMushaf(-1)};
 $('musNext').onclick=()=>{closeModal();stepMushaf(1)};
 $('backToPlan').onclick=()=>free?leaveFree():goToPage((assignment.todo[0]||assignment.pages[0]).page);
 document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button')||$('reader').hidden)return;
+  if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button,select,summary')||$('reader').hidden)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
   if(e.key==='Escape'&&document.body.classList.contains('controls'))toggleControls();
   if(['Enter',' '].includes(e.key)){e.preventDefault();toggleControls()}
@@ -881,7 +890,7 @@ function showDailyRange(){
   $('title').textContent=pages.length?state+QuranHelpers.dailyRange(pages):'لا ورد اليوم';
 }
 function render(){
-  const s=students[0];
+  const s=students[0],firstOpen=!pageNumber;
   currentStudentId=s.id;
   adoptDraft();
   $('reader').hidden=false;
@@ -906,6 +915,7 @@ function render(){
   if(free)goToPage(pageNumber);
   else if(restore)jump(place);
   else goToPage((todo[0]||pages[0]||S.upcoming(s,date)?.pages[0]||{page:readPlace()?MUSHAF_INDEX[coordKey(readPlace())]:1}).page);
+  if(firstOpen)document.body.classList.add('controls');
   startOfflineDownload();
   retryPending();
 }

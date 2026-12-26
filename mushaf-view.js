@@ -290,23 +290,25 @@
     return out;
   }
 
-  // Re-fit on resize: clear per-page font size/line-height and re-measure.
-  let _resizeT = 0;
-  window.addEventListener('resize', () => {
-    if (_resizeT) clearTimeout(_resizeT);
-    _resizeT = setTimeout(() => {
-      document.querySelectorAll('.mushaf-stage .mus-text').forEach(async textEl => {
-        const pg = +textEl.dataset.page;
-        if (!pg) return;
-        const fit = await measurePage(textEl, pg);
-        if (fit) applyFit(textEl, fit);
-        paintHighlights(textEl.parentElement);
+  // The toolbar and the listening panel change the page area without resizing the window.
+  let frame;
+  function refitPages() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      document.querySelectorAll('.mushaf-stage .mus-text.ready').forEach(async el => {
+        const fit = await measurePage(el, +el.dataset.page);
+        if (!fit || !el.isConnected) return;
+        applyFit(el, fit);
+        paintHighlights(el.parentElement);
       });
-    }, 150);
-  });
+    });
+  }
+  const rail = document.getElementById('mushafRail');
+  if (rail && 'ResizeObserver' in window) new ResizeObserver(refitPages).observe(rail);
+  else window.addEventListener('resize', refitPages);
 
   global.MushafView = {
-    renderPage, applyHighlights, paintHighlights, pagesForRange, ensurePageFont, fetchPage,
+    renderSurahSeparator, renderPage, applyHighlights, paintHighlights, pagesForRange, ensurePageFont, fetchPage,
     qcfFamily, measurePage, SURAH_AR, pageUrl:PAGE_URL, fontUrl:qcfUrl
   };
 })(window);

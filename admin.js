@@ -39,16 +39,18 @@ function renderClasses(){
   const q=($('findClass').value||'').trim();
   const list=classesList.filter(c=>!q||c.name.includes(q));
   if(!list.length){
-    $('classList').innerHTML=`<div class="empty"><b>${q?'لا حلقة بهذا الاسم':'لم تُنشَأ حلقات بعد'}</b>${q?'':'أضف حلقة جديدة أو استورد قائمة الطلاب.'}</div>`;
+    $('classList').innerHTML=q?emptyState('search','لا حلقة بهذا الاسم'):emptyState('class','لم تُنشَأ حلقات بعد','أضف حلقة جديدة أو استورد قائمة الطلاب.');
     return;
   }
   $('classList').innerHTML=list.map(c=>{
     const members=students.filter(s=>s.classId===c.id);
     const planned=members.filter(s=>s.plans.length).length;
     return `<article data-cls="${c.id}">
-     <div class="class-title"><i>${glyph('class')}</i><div><h3>${esc(c.name)}</h3><small>عدد الطلاب ${toAr(members.length)}</small></div></div>
+     <div class="class-title"><i>${glyph('class')}</i><div><h3>${esc(c.name)}</h3><small>عدد الطلاب ${toAr(members.length)}</small></div>
+       <button data-act="manage" aria-label="إدارة حلقة ${esc(c.name)}" title="إدارة الحلقة">${glyph('more')}</button>
+     </div>
      <div class="coverage"><small>لديهم خطة · ${toAr(planned)} من ${toAr(members.length)}</small><div class="track"><i style="width:${planned*100/(members.length||1)}%"></i></div></div>
-     <div class="tools"><button data-act="members">الطلاب</button><button data-act="copy">${glyph('copy')}نسخ الرابط</button><button data-act="open" class="soft">فتح ${glyph('arrow')}</button><button data-act="manage" aria-label="إدارة حلقة ${esc(c.name)}" title="إدارة الحلقة">•••</button></div></article>`;
+     <div class="tools"><button data-act="members">${glyph("people")}الطلاب</button><button data-act="copy">${glyph('copy')}نسخ الرابط</button><button data-act="open" class="soft">فتح ${glyph('arrow')}</button></div></article>`;
   }).join('');
 }
 
@@ -68,7 +70,7 @@ function renderStudents(){
   if(q)pool=pool.filter(s=>s.name.includes(q));
   $('studentsCount').textContent=pool.length?toAr(pool.length)+' '+pluralAr(pool.length,'طالب','طالبان','طلاب'):'';
   if(!pool.length){
-    $('list').innerHTML=`<div class="empty"><b>${q||filter?'لا طالب يطابق التصفية':'لم يُضَف طلاب بعد'}</b>${q||filter?'':'ابدأ بإضافة طالب أو استيراد ملف Excel.'}</div>`;
+    $('list').innerHTML=q||filter?emptyState('search','لا طالب يطابق التصفية'):emptyState('people','لم يُضَف طلاب بعد','ابدأ بإضافة طالب أو استيراد ملف Excel.');
     return;
   }
   const rows=pool.map(s=>{
@@ -90,15 +92,15 @@ function renderStudents(){
       <td data-label="الأحزاب المحفوظة">${hzCell}</td>
       <td data-label="الخطة">${planCell}</td>
       <td class="row-tools" data-label=""><div class="row-tools-inner">
-        <button data-do="edit" class="soft sm">تعديل</button>
-        <button data-do="plan" class="sm">الخطة</button>
-        <button data-do="log" class="sm">السجل</button>
-        <button data-do="reset" class="sm icon-btn" title="تجديد الرمز" aria-label="تجديد الرمز">تجديد الرمز</button>
-        <button data-do="delete" class="sm icon-btn danger" title="حذف" aria-label="حذف">حذف</button>
+        <button data-do="edit" class="soft sm">${glyph("edit")}تعديل</button>
+        <button data-do="plan" class="sm">${glyph("plan")}الخطة</button>
+        <button data-do="log" class="sm">${glyph("history")}السجل</button>
+        <button data-do="reset" class="sm icon-btn" title="تجديد الرمز" aria-label="تجديد الرمز">${glyph("key")}</button>
+        <button data-do="delete" class="sm icon-btn danger" title="حذف الطالب" aria-label="حذف الطالب">${glyph("trash")}</button>
       </div></td></tr>`;
   }).join('');
   $('list').innerHTML=`<div class="table-wrap"><table class="u-tbl">
-    <thead><tr><th>الطالب</th><th>الحلقة</th><th>الأحزاب المحفوظة</th><th>الخطة</th><th></th></tr></thead>
+    <thead><tr><th>الطالب</th><th>الحلقة</th><th>الأحزاب المحفوظة</th><th>الخطة</th><th>الإجراءات</th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }
 

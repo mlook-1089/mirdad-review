@@ -2,14 +2,16 @@
 /* مِرْداد — Service Worker للعمل بدون إنترنت.
    يُخزّن ملفات التطبيق والنموذج ومكتبة ONNX عند أول زيارة ليعمل لاحقًا بلا شبكة. */
 
-const APP = 'mirdad-app-v47';
+const APP = 'mirdad-app-v48';
 const RUNTIME = 'mirdad-rt-v35';
 const MUSHAF = 'mirdad-mushaf-v1';
 const APP_FILES = [
   './',
-  './index.html','./reader-panel.css?v=46','./ui.css?v=46', './common.js?v=43','./portal.css?v=45','./schedule.js?v=46',
-  './style.css?v=46',
-  './app.js?v=47','./listen.js?v=1','./listen.css?v=1','./offline.js?v=47','./reader-tools.js?v=45',
+  './index.html','./reader-panel.css?v=48','./ui.css?v=48', './common.js?v=48','./portal.css?v=48','./schedule.js?v=46',
+  './style.css?v=48','./entry.js?v=48','./sanctuary.webp','./mark.svg',
+  './fonts/alexandria.woff2','./fonts/amiri.woff2','./fonts/amiri-bold.woff2','./fonts/amiri-quran.woff2',
+  './fonts/ibm-plex-sans-arabic.woff2','./fonts/ibm-plex-sans-arabic-bold.woff2',
+  './app.js?v=48','./listen.js?v=48','./listen.css?v=48','./offline.js?v=48','./reader-tools.js?v=48',
   './hifz-data.js?v=46','./hifz-engine.js?v=46','./hifz-draw.js?v=46','./plan-logo-r.png','./plan-logo-m.png',
   './asr-worker.js?v=44',
   './quran-data.js',
@@ -19,7 +21,7 @@ const APP_FILES = [
   './live-audio.js?v=44',
   './capture-worklet.js?v=44',
   './mushaf-index.js?v=31',
-  './mushaf-view.js?v=32',
+  './mushaf-view.js?v=48',
   './manifest.json'
 ];
 

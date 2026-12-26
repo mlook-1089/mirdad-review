@@ -89,3 +89,41 @@ html.dark #modalWrap{
 #freeForm select:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 #freeCount{margin:0;text-align:center;color:var(--mus-ink)}
 #freeForm small{text-align:center;color:var(--muted);font-size:13px}
+
+/* Index, daily menu and recitation range */
+#modalSheet #modalBody #jumpForm{display:flex;align-items:stretch;gap:8px}
+#modalSheet #modalBody #pageInput{margin:0;flex:1;min-width:0;padding:8px 12px;border-radius:8px}
+#modalSheet #modalBody #jumpForm button{padding-inline:22px}
+#modalSheet #modalBody button{border-radius:8px}
+#modalSheet #modalBody #indexRows button{
+ justify-content:space-between;min-height:48px;border:0;border-bottom:1px solid var(--fine);
+ border-radius:0;padding:8px 6px;text-align:start
+}
+#modalSheet #indexRows span{display:flex;align-items:center;gap:10px}
+#modalSheet #indexRows b{display:grid;place-items:center;background:var(--wash);padding-inline:3px;min-width:32px;height:32px;border-radius:50%;font-size:13px;color:var(--gold)}
+#modalSheet #indexRows small{font-size:12px;color:var(--muted)}
+#modalSheet #categories{background:var(--wash);border-radius:10px;padding:4px;gap:4px}
+#modalSheet #categories button{border:0;min-height:38px}
+#modalSheet #shortcuts:empty{display:none}
+#modalSheet #indexSearch{margin:0 0 8px}
+#modalSheet #options #resources{
+ padding:0;border:none;background:none;border-top:1px dashed var(--fine);border-radius:0;
+ margin:0;color:var(--muted);font-size:13px;text-align:center
+}
+#resources summary{justify-content:center;min-height:44px;padding:6px 0 0;gap:7px;font-size:13px}
+#resources summary:before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg)}
+#resources[open] summary:before{transform:rotate(135deg)}
+#resources #audioCredit{display:block;margin-top:10px}
+#resources a{text-decoration:underline;text-underline-offset:3px}
+#modalSheet .accountActions button{gap:6px}
+#modalSheet .glyph{width:17px;height:17px}
+#modalBody .indexActions:has(#planOpen:not([hidden])) :is(#freeOpen,#planOpen){grid-column:auto}
+#modalSheet #modalBody .indexActions button{gap:6px}
+#modalSheet #freeForm select{margin-top:0;border-radius:8px}
+#modalSheet #freeForm .primary{font-weight:600;min-height:48px}
+#modalSheet #freeCount{background:var(--wash);padding:8px;border-radius:8px}
+#modalSheet #freeForm fieldset{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+@media(max-width:370px){
+ #modalSheet .accountActions button,#modalSheet #modalBody .indexActions button{font-size:12px}
+ #modalSheet #modalBody #jumpForm button{padding-inline:12px}
+}

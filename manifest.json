@@ -6,17 +6,20 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F5F7",
-  "theme_color": "#0B3B5C",
+  "background_color": "#f6f9f8",
+  "theme_color": "#10594d",
   "lang": "ar",
   "dir": "rtl",
-  "categories": ["education", "books"],
+  "categories": [
+    "education",
+    "books"
+  ],
   "icons": [
     {
-      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230B3B5C'/><text x='96' y='128' font-family='IBM Plex Sans Arabic,sans-serif' font-size='110' font-weight='800' text-anchor='middle' fill='%23E3C170'>م</text></svg>",
-      "sizes": "192x192",
+      "src": "./mark.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

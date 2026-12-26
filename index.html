@@ -6,43 +6,44 @@
 <meta name="theme-color" content="#103f39">
 <meta name="description" content="منصة المراجعة القرآنية الذاتية — تحقق فوري من إنجاز الورد لحظيًا">
 <title>مِرْداد · المراجعة القرآنية</title>
+<link rel="icon" type="image/svg+xml" href="/mark.svg">
+<link rel="preload" href="/fonts/alexandria.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=46">
-<link rel="stylesheet" href="portal.css?v=45">
-<link rel="stylesheet" href="ui.css?v=46">
-<link rel="stylesheet" href="reader-panel.css?v=46">
-<link rel="stylesheet" href="listen.css?v=1">
+<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="portal.css?v=48">
+<link rel="stylesheet" href="ui.css?v=48">
+<link rel="stylesheet" href="reader-panel.css?v=48">
+<link rel="stylesheet" href="listen.css?v=48">
 </head>
 <body data-page="index" data-role="student">
 
-<div class="net-bar" id="netBar"></div>
-
-<header><div class="line"><div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 36 Q12 30 3 31 V10 Q12 10 20 16 Q28 10 37 10 V31 Q28 30 20 36V16M8 16L15 19M8 22L15 25M32 16L25 19M32 22L25 25"/><path d="M20 2l4 5-4 5-4-5Z" fill="#c59643" stroke="none"/></svg>مِرْداد</div>
-<div class="tools"><button id="themeBtn" aria-label="تبديل المظهر"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg></button><button id="exit" hidden><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/></svg>خروج</button></div></div></header>
-<main id="gate" hidden><section class="entry">
-<div class="arch"><svg viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="tile" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 0L36 36H0L36 0ZM18 0L36 18 18 36 0 18Z" stroke="#ecdaa1" fill="none" stroke-width=".65"/></pattern></defs>
-<path fill="url(#tile)" opacity=".38" d="M0 0H300V180H0Z"/>
-<path d="M62 180V102Q62 51 150 12Q238 51 238 102V180" fill="#104c43" stroke="#e6c583" stroke-width="1.4"/>
-<path d="M70 180V102Q70 55 150 21Q230 55 230 102V180" stroke="#e6c583" fill="none" opacity=".55"/>
-<g fill="#faf1d8" stroke="#c59a52" stroke-linejoin="round"><path d="M150 137L96 113V65Q127 68 150 85Q173 68 204 65V113Z"/><path d="M150 137V85M103 61Q130 64 150 80Q170 64 197 61M117 150L150 137L183 150" fill="none" stroke-width="3"/><path d="M108 79L139 91M108 87L139 99M108 95L134 105M192 79L161 91M192 87L161 99M192 95L166 105"/></g>
-</svg><div class="wordmark">مِرْداد</div><span>المراجعة القرآنية</span></div>
-<form id="login">
- <nav aria-label="بوابات الدخول"><a href="/" aria-current="page">الطالب</a><a href="/teacher" >المعلّم</a><a href="/admin" >المدير</a></nav>
- <h1>وردك اليومي</h1><p>أدخل رمزك لفتح المصحف ومتابعة مراجعتك.</p>
- <label for="code">رمز الطالب<small>٥ أرقام</small></label>
- <div class="pass"><input dir="ltr" type="password" autocomplete="current-password" required inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="•••••" id="code" aria-describedby="error"><button type="button" id="reveal">إظهار</button></div>
- <p id="error" role="alert"></p><button class="primary wide">فتح المصحف<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H4m6-6-6 6 6 6"/></svg></button></form></section></main>
+<div class="net-bar" id="netBar" role="status"></div>
+<header id="siteHeader"></header>
+<main id="gate" hidden></main>
+<script src="entry.js?v=48"></script>
 <main id="reader" hidden><div id="optionsHome" hidden><section id="options"><section class="wardRange"><small id="hello"></small><h1 id="title"></h1>
 <div class="wardMeter"><div class="track"><i id="progress"></i></div><b id="remaining"></b></div></section><div id="empty" hidden></div>
 <div class="pageActions"><button id="musPrev"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>السابق</button><span id="sheetNumber"></span><button id="musNext">التالي<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 10H3m6-6-6 6 6 6"/></svg></button></div>
 <div class="indexActions"><button id="indexOpen">فهرس المصحف</button><button id="resumeVerse">آخر موضع</button><button id="freeOpen">تسميع حر من أي آية</button><button id="planOpen" hidden>خطتي</button><button id="restartPage" hidden>تسميع الوجه من أوله</button></div>
+<details id="resources"><summary>الحفظ على الجهاز ومصادر التلاوات</summary>
 <div id="offlineBox"><span id="downloadState">يُحفظ المصحف تلقائيًا على هذا الجهاز.</span>
 <small>تبقى خطتك وسجلّك على جهازك ٧ أيام من آخر اتصال، وتُحذف النسخة عند الخروج.</small></div>
 <div hidden aria-hidden="true"><button id="download" hidden></button><button id="downloadPrint" hidden></button></div>
-<small id="audioCredit">التلاوات من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah</a>، وتوقيت الكلمات من <a href="https://github.com/cpfair/quran-align" target="_blank" rel="noopener">quran-align</a> بترخيص <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> مع تصحيحات.</small>
+<small id="audioCredit">التلاوات من <a href="https://everyayah.com" target="_blank" rel="noopener">EveryAyah</a>، وتوقيت الكلمات من <a href="https://github.com/cpfair/quran-align" target="_blank" rel="noopener">quran-align</a> بترخيص <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> مع تصحيحات.</small></details>
 <div class="accountActions"><button id="appearance"></button><button id="signOut">تسجيل الخروج</button></div>
 </section></div>
-<section id="reading"><div class="book">      <div class="mushaf-card mus-full" id="mushafCard">
+<section id="reading"><div class="book">
+  <div class="mushaf-card mus-full" id="mushafCard">
+    <nav class="folio-bar" aria-label="تصفّح المصحف">
+      <button id="pagePrev" aria-label="الصفحة السابقة"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <span id="folioSurah"></span>
+      <button id="folio" title="فهرس المصحف" aria-haspopup="dialog">
+        <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h12M3 12h12M3 18h12M19 6h1m-1 6h1m-1 6h1"/></svg>
+        <span id="folioNumber"></span>
+      </button>
+      <span id="folioPart"></span>
+      <button id="pageNext" aria-label="الصفحة التالية"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    </nav>
         <progress id="dailyLine" aria-label="إنجاز ورد اليوم" max="1" value="0"></progress><div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
 </div><div class="dock" role="group" aria-label="أدوات التسميع"><div class="mus-sep"><div class="in"><div class="row">
 <button id="history" hidden aria-label="سجلّي" title="سجلّي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg></button>          <button id="backToPlan" class="primary" hidden>وردي</button><button id="freeBtn" hidden>تسميع حر</button><button id="pauseBtn" hidden aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8.5 5v14M15.5 5v14"/><path class="g" d="M8 5l11 7-11 7Z"/></svg><span>متابعة</span></button><button id="recordBtn" class="primary" aria-label="بدء التسميع">
@@ -53,7 +54,7 @@
               <line x1="8" y1="23" x2="16" y2="23"/>
             </svg>
           <span id="action">بدء التسميع</span><time dir="ltr" id="timer"></time></button>
-<span id="restLabel" hidden>اليوم راحة</span>
+
 <button id="listenBtn" aria-label="الاستماع إلى القارئ" title="الاستماع إلى القارئ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1ZM20 14h-3v6h2a1 1 0 0 0 1-1Z"/></svg></button>
 <button id="more" aria-label="تفاصيل الورد والخيارات" title="تفاصيل الورد والخيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div></div></div></div></div>
 <div id="listenBar" role="group" aria-label="الاستماع إلى القارئ">
@@ -76,9 +77,9 @@
 <script src="quran-data.js"></script>
 <script src="quran-helpers.js?v=31"></script>
 <script src="mushaf-index.js?v=31"></script>
-<script src="schedule.js?v=46"></script><script src="common.js?v=43"></script><script src="quran-match.js?v=44"></script>
+<script src="schedule.js?v=46"></script><script src="common.js?v=48"></script><script src="quran-match.js?v=44"></script>
 <script src="live-audio.js?v=44"></script>
-<script src="mushaf-view.js?v=32"></script>
+<script src="mushaf-view.js?v=48"></script>
 <script src="hifz-data.js?v=46"></script><script src="hifz-engine.js?v=46"></script><script src="hifz-draw.js?v=46"></script>
-<script src="reader-tools.js?v=45"></script><script src="offline.js?v=47"></script><script src="app.js?v=47"></script><script src="listen.js?v=1"></script>
+<script src="reader-tools.js?v=48"></script><script src="offline.js?v=48"></script><script src="app.js?v=48"></script><script src="listen.js?v=48"></script>
 </body></html>

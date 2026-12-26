@@ -88,7 +88,7 @@ function openIndex(){
       const page=MUSHAF_INDEX[coordKey(v)];
       const number=toDigits(search.value.trim());
       if(number&&(/^\d+$/.test(number)?+number!==i+1:!QuranMatch.norm(name).includes(q)))return '';
-      return '<button data-jump="'+coordKey(v)+'"><span>'+ (kind==='sura'?toAr(i+1)+' · ':'')+name+'</span><small>ص '+toAr(page)+'</small></button>';
+      return '<button data-jump="'+coordKey(v)+'"><span>'+ (kind==='sura'?'<b>'+toAr(i+1)+'</b>':'')+name+'</span><small>صفحة '+toAr(page)+'</small></button>';
     }).join('');
     $('indexRows').innerHTML=html||'<p>لا توجد نتائج.</p>';
     $('indexRows').scrollTop=0;

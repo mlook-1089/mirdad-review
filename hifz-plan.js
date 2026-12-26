@@ -91,20 +91,21 @@ const range=(k,note='')=>`<div class="pl-range">
   <div><label>من<button type="button" class="pl-dir" id="pl-${k}dir" title="ترتيب السور">${arrow}<small></small></button></label><div class="pl-pair">${drop(k+'s1')}${drop(k+'a1',1)}</div></div>
   <div><label>إلى</label><div class="pl-pair">${drop(k+'s2')}${drop(k+'a2',1)}</div>${note}</div></div>`;
 $('planner').innerHTML=`
-<div class="pl-top"><div><small id="pl-circle"></small><h1 id="pl-name"></h1><button type="button" id="pl-rename">تعديل الاسم</button></div><button type="button" id="pl-close">قائمة الطلاب</button></div>
+<div class="pl-top"><div><small>خطة الحفظ<span id="pl-circle"></span></small><h1 id="pl-name"></h1><button type="button" id="pl-rename">${glyph("edit")}تعديل الاسم</button></div><button type="button" id="pl-close">${glyph("people")}قائمة الطلاب</button></div>
 <div id="pl-form">
- <section class="pl-panel"><header><h2>المقرَّر</h2></header><div class="pl-body">
+ <section class="pl-panel"><header><h2><i>١</i> المقرَّر</h2></header><div class="pl-body">
   <div class="pl-field"><label>المقدار اليومي</label>${drop('amount')}</div>${range('','<small id="pl-auto"></small>')}</div></section>
- <section class="pl-panel"><header><h2>المراجعة</h2><label class="pl-switch"><input type="checkbox" id="pl-rev" aria-label="إضافة المراجعة"><i></i></label><span id="pl-revsaid"></span></header>
+ <section class="pl-panel"><header><h2><i>٢</i> المراجعة</h2><label class="pl-switch"><input type="checkbox" id="pl-rev" aria-label="إضافة المراجعة"><i></i></label><span id="pl-revsaid"></span></header>
+  <p class="pl-hint pl-rev-info">أضف وردًا للمراجعة إلى جانب الحفظ اليومي.</p>
   <div class="pl-fold" id="pl-revfold"><div><div class="pl-body"><div class="pl-field"><label>المقدار اليومي</label>${drop('ramount')}</div>${range('r')}
   <p class="pl-hint">تدور المراجعة في هذا المدى، فإذا بلغت آخره عادت إلى أوله.</p></div></div></div></section>
- <section class="pl-panel"><header><h2>المدّة</h2><span id="pl-period"></span></header><div class="pl-body">
-  <p class="pl-wait" id="pl-wait">اختر بداية المقرَّر أولًا، ثم حدّد أسابيعك من التقويم.</p>
+ <section class="pl-panel"><header><h2><i>٣</i> المدّة</h2><span id="pl-period"></span></header><div class="pl-body">
+  <p class="pl-wait" id="pl-wait">اختر بداية المقرَّر أولًا، ثم حدّد أسابيع الخطة من التقويم.</p>
   <div class="pl-fold" id="pl-calfold"><div>
    <div class="pl-bar"><span></span><div><button type="button" id="pl-prev" aria-label="الشهر السابق"><svg viewBox="0 0 20 20"><path d="M8 4.5 14 10l-6 5.5"/></svg></button><b id="pl-month"></b><button type="button" id="pl-next" aria-label="الشهر التالي"><svg viewBox="0 0 20 20"><path d="M12 4.5 6 10l6 5.5"/></svg></button></div>
    <button type="button" id="pl-off" aria-pressed="false" aria-label="تحديد الإجازات" title="تحديد الإجازات"><svg viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="12" rx="2.2"/><path d="M3 8.5h14M6.5 2.5v3M13.5 2.5v3"/><path class="x" d="M7.7 10.7l4.6 3.8M12.3 10.7l-4.6 3.8"/></svg></button></div>
    <div id="pl-cal"></div><p class="pl-hint" id="pl-calhint" role="status"></p></div></div></div>
-  <footer><button type="button" class="primary wide" id="pl-make">توليد الخطة</button></footer></section>
+  <footer><button type="button" class="primary wide" id="pl-make">معاينة الخطة ${glyph("arrow")}</button></footer></section>
 </div>
 <div id="pl-out" hidden>
  <section class="pl-panel"><header><h2 id="pl-title"></h2><button type="button" id="pl-back">تعديل المقرَّر</button></header>
@@ -148,7 +149,7 @@ function paintForm(){
     const p=portion(k);
     for(const [n,end,name] of [[1,'from','من'],[2,'to','إلى']]){
       const v=p[end];
-      fill(k+'s'+n,v==null?'—':H.NAMES[H.surahOf(v)-1],name+' سورة');fill(k+'a'+n,v==null?'—':toAr(H.ayaOf(v)),name+' آية');
+      fill(k+'s'+n,v==null?'السورة':H.NAMES[H.surahOf(v)-1],name+' سورة');fill(k+'a'+n,v==null?'الآية':toAr(H.ayaOf(v)),name+' آية');
     }
     // السهم على اتجاه السير في المصحف
     I(k+'dir').setAttribute('aria-pressed',p.desc);
@@ -156,8 +157,11 @@ function paintForm(){
   }
   I('rev').checked=form.rev.on;I('revsaid').textContent=form.rev.on?'مُفعَّلة':'اختيارية';
   I('revfold').classList.toggle('open',form.rev.on);
+  I('revfold').inert=!form.rev.on;
   const ready=form.from!=null;
   I('wait').hidden=ready;I('calfold').classList.toggle('open',ready);
+  I('calfold').inert=!ready;
+  I('make').disabled=!ready;
   const n=studyDates().length;
   I('auto').textContent=ready&&n?'تُحسب من '+dayCount(n)+' × '+P.amountText(form.amount):'';
   paintCalendar();
@@ -335,7 +339,7 @@ function following(f,b){
 }
 function open(s){
   student=s;min=s.log[date]?S.shift(date,1):date;offMode=false;
-  I('name').textContent=s.name;I('circle').textContent=circleOf(s);
+  I('name').textContent=s.name;I('circle').textContent=circleOf(s)?' · '+circleOf(s):'';
   $('desk').hidden=true;$('planner').hidden=false;
   const last=read('last',{amount:1,review:5,on:false}),old=s.plans.at(-1)?.drawing;
   form={amount:last.amount,from:null,to:null,desc:false,rev:{on:last.on,amount:last.review,from:null,to:null,desc:false}};
