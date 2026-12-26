@@ -105,11 +105,11 @@ body.immersive{
  align-items:center;height:calc(clamp(36px,4.8dvh,64px) + env(safe-area-inset-top));
  padding-top:env(safe-area-inset-top);font:500 clamp(14px,min(3.5vw,1.85dvh),22px)/1.4 var(--ui)
 }
-.folio-foot{height:var(--foot-height);align-items:center;padding-bottom:env(safe-area-inset-bottom)}
+.folio-foot{position:relative;justify-content:flex-end;height:var(--foot-height);align-items:center;padding-bottom:env(safe-area-inset-bottom)}
 .folio-foot.odd{flex-direction:row-reverse}
-.folio-turn{display:flex;gap:4px}
+.folio-turn{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .folio-foot button{
- display:grid;place-items:center;color:inherit;padding:0;background:none;border:none;min-height:44px;min-width:44px
+ display:grid;place-items:center;color:inherit;padding:0;background:none;border:none;min-height:44px;min-width:44px;touch-action:manipulation
 }
 .folio-foot button:not(:disabled):hover{background:var(--folio-fill)}
 #folio{width:clamp(66px,min(16.2vw,9.4dvh),100px);color:var(--paper-edge)}
@@ -121,21 +121,22 @@ body.immersive{
 .immersive.listening #mushafCard{padding-bottom:var(--listen-height,130px)}
 .immersive.listening .folio-foot{height:44px;padding-block:0}
 #mushafRail{
- display:flex;direction:rtl;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;width:100%;flex:1;min-height:0;
- scrollbar-width:none;overscroll-behavior:contain;outline:none;-webkit-tap-highlight-color:transparent
+ display:flex;justify-content:center;direction:rtl;overflow:hidden;width:100%;flex:1;min-height:0;
+ touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain;outline:none;-webkit-tap-highlight-color:transparent;
+ padding-inline:env(safe-area-inset-right) env(safe-area-inset-left)
 }
 #mushafRail:focus-visible{outline:1px solid var(--margin-ink);outline-offset:-2px}
-#mushafRail::-webkit-scrollbar{display:none}
-#mushafRail.fixed{overflow-x:hidden}
+.page-window{width:var(--page-width);overflow:clip;contain:layout paint;user-select:none;-webkit-user-select:none}
+#pageStrip{position:relative;width:100%;height:100%;will-change:transform}
 .sheet{
- flex:0 0 100%;position:relative;scroll-snap-align:start;scroll-snap-stop:always;
- display:flex;min-width:0;flex-direction:column;align-items:center;
- padding-inline:env(safe-area-inset-right) env(safe-area-inset-left)
+ position:absolute;top:0;width:100%;height:100%;display:flex;min-width:0;
+ flex-direction:column;align-items:center;contain:layout paint
 }
 .sheet .mushaf-stage{width:var(--page-width);background:var(--mus-paper)}
 .sheet .preparing{position:absolute;inset-block:0;visibility:hidden;pointer-events:none}
 .sheet .plain{
- display:flex;flex-direction:column;height:100%;width:100%;scrollbar-width:thin;overflow:auto;
+ display:flex;flex-direction:column;height:100%;width:100%;scrollbar-width:thin;overflow-y:auto;overflow-x:hidden;
+ touch-action:pan-y pinch-zoom;
  padding:2px 2.6% 8px;text-align:justify;text-align-last:center;
  font:clamp(20px,min(5.7vw,3.4dvh),34px)/2 'Amiri Quran','Traditional Arabic',serif;
 }

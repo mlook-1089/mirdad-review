@@ -10,7 +10,7 @@
 <link rel="preload" href="/fonts/alexandria.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css?v=51">
-<link rel="stylesheet" href="portal.css?v=51">
+<link rel="stylesheet" href="portal.css?v=52">
 <link rel="stylesheet" href="ui.css?v=51">
 <link rel="stylesheet" href="reader-panel.css?v=51">
 <link rel="stylesheet" href="listen.css?v=51">
@@ -35,7 +35,9 @@
 <section id="reading"><div class="book">
   <div class="mushaf-card mus-full" id="mushafCard">
     <div class="folio-bar"><span id="folioPart"></span><span id="folioSurah"></span></div>
-    <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع"></div>
+    <div id="mushafRail" tabindex="0" aria-label="المصحف، المس لإظهار أدوات التسميع">
+      <div class="page-window"><div id="pageStrip"></div></div>
+    </div>
     <nav class="folio-foot" aria-label="تصفّح المصحف">
       <div class="folio-turn">
         <button id="pagePrev" aria-label="الصفحة السابقة"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -99,7 +101,8 @@
 <script src="mushaf-index.js?v=31"></script>
 <script src="schedule.js?v=46"></script><script src="common.js?v=51"></script><script src="quran-match.js?v=44"></script>
 <script src="live-audio.js?v=44"></script>
-<script src="mushaf-view.js?v=51"></script>
+<script src="page-turn.js?v=52"></script>
+<script src="mushaf-view.js?v=52"></script>
 <script src="hifz-data.js?v=46"></script><script src="hifz-engine.js?v=46"></script><script src="hifz-draw.js?v=46"></script>
-<script src="reader-tools.js?v=51"></script><script src="offline.js?v=51"></script><script src="app.js?v=51"></script><script src="listen.js?v=48"></script>
+<script src="reader-tools.js?v=52"></script><script src="offline.js?v=52"></script><script src="app.js?v=52"></script><script src="listen.js?v=48"></script>
 </body></html>

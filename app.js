@@ -176,9 +176,7 @@ function followPages(st, msg, final = false) {
     }).catch(() => toast('تعذّر حفظ الوجه. راجع السجل.', 'bad')).finally(() => st.unsaved.delete(body));
     st.offset += split.consumed; st.turned++;
     snap = sliceSnapshot(msg, st.offset);
-    prepare(next.page);
-    rail.scrollTo({ left: -(next.page - 1) * rail.clientWidth, behavior: 'instant' });
-    displayPage(next.page);
+    pager.go(next.page);
     setPage(st, active, attempts.get(attemptKey(active)));
     savePlace(active.start);
     if (result.status === 'incomplete') toast('انتقلت للوجه التالي. بقي نقص في الوجه السابق.');
@@ -222,26 +220,30 @@ function renderLive(st, snap = null) {
 /* ============ عارض المصحف QCF ============ */
 const mushafState = { highlights: {} };
 
-// Keep the whole book in reading order, with a moving window of rendered pages.
+// Keep only the current page and its two nearest pages on either side mounted.
 const bookPages=S.cycle({hizbs:Array.from({length:60},(_,i)=>i+1)});
-const rail=$('mushafRail');
-const sheets=bookPages.map(v=>{
-  const el=document.createElement('section');
-  el.className='sheet';
-  el.setAttribute('aria-label','صفحة '+toAr(v.page));
-  rail.append(el);
-  return el;
+const rail=$('mushafRail'),strip=$('pageStrip');
+const sheets=new Map();
+let pageNumber=0;
+const locked=()=>recording||busy||$('recordBtn').disabled;
+const pager=new PageTurn(rail,strip,{
+  current:()=>pageNumber, count:bookPages.length, show:displayPage, locked, tap:tapPage
 });
-let pageNumber=0,scrollFrame,resizeTimer;
-const readyPages=new Set();
+function clearPages(){
+  pager.reset();
+  strip.replaceChildren();
+  sheets.clear();
+}
 // The text marks open tanween with code points that Amiri Quran draws as boxes or other signs.
 const TANWEEN={'\u0657':'\u064B','\u065E':'\u064C','\u0656':'\u064D'};
 const drawable=text=>text.replace(/[\u0656\u0657\u065E]/g,c=>TANWEEN[c]);
 function prepare(p){
-  const sheet=sheets[p-1];
-  if(!sheet||readyPages.has(p))return;
-  readyPages.add(p);
   const v=bookPages[p-1];
+  if(!v||sheets.has(p))return;
+  const sheet=document.createElement('section');
+  sheet.className='sheet';
+  sheet.setAttribute('aria-label','صفحة '+toAr(p));
+  sheets.set(p,sheet);
   const body=document.createElement('div');
   body.className='mushaf-stage';
   const verses=QuranHelpers.rangeVerses(v.start,v.end);
@@ -253,32 +255,51 @@ function prepare(p){
   exact.className='mushaf-stage preparing';
   exact.setAttribute('aria-hidden','true');
   sheet.append(body,exact);
+  strip.append(sheet);
   decoratePage(body,p);
-  MushafView.renderPage(exact,p).then(()=>{
+  MushafView.renderPage(exact,p,{background:Math.abs(p-pageNumber)>1}).then(()=>{
     if(!exact.isConnected||!exact.querySelector('.ms-seg'))return;
-    if(p===pageNumber){
-      MushafView.applyHighlights(exact,mushafState.highlights);
-      exact.id='mushafStage';
-    }
-    decoratePage(exact,p);
-    exact.classList.remove('preparing');
-    exact.removeAttribute('aria-hidden');
-    body.remove();
+    pager.whenStill(p,()=>{
+      if(!exact.isConnected)return;
+      if(p===pageNumber){
+        if(Object.keys(mushafState.highlights).length)MushafView.applyHighlights(exact,mushafState.highlights);
+        exact.id='mushafStage';
+      }
+      decoratePage(exact,p);
+      exact.classList.remove('preparing');
+      exact.removeAttribute('aria-hidden');
+      body.remove();
+    });
   }).catch(()=>exact.remove());
 }
-function displayPage(p){
-  if(!sheets[p-1])return;
+function displayPage(p,keepTools){
   const previous=pageNumber;
-  pageNumber=p;
   const old=$('mushafStage');
-  if(old){old.removeAttribute('id');MushafView.applyHighlights(old,{})}
-  mushafState.highlights={};
-  for(const n of [p,p+1,p-1,p+2,p-2])prepare(n);
-  for(const n of readyPages)if(Math.abs(n-p)>3){
-    sheets[n-1].replaceChildren();readyPages.delete(n);
+  if(old){
+    old.removeAttribute('id');
+    if(old.querySelector('.h-matched,.h-partial,.h-missing,.h-current,.h-word')){
+      old.querySelectorAll('.h-word').forEach(word=>word.classList.remove('h-word'));
+      MushafView.applyHighlights(old,{});
+    }
   }
-  sheets[p-1].querySelector('.mushaf-stage:not(.preparing)').id='mushafStage';
-  if(previous&&previous!==p&&!recording)document.body.classList.remove('controls');
+  pageNumber=p;
+  mushafState.highlights={};
+  const dir=p>=previous?1:-1;
+  for(const n of [p,p+dir,p-dir,p+2*dir,p-2*dir])prepare(n);
+  for(const [n,sheet] of sheets){
+    if(Math.abs(n-p)>2){
+      sheet.remove();
+      sheets.delete(n);
+      continue;
+    }
+    sheet.style.left=(p-n)*100+'%';
+    sheet.inert=n!==p;
+  }
+  sheets.get(p).querySelector('.mushaf-stage:not(.preparing)').id='mushafStage';
+  if(previous&&previous!==p&&!recording){
+    if(keepTools)armDismiss();
+    else document.body.classList.remove('controls');
+  }
   if(previous!==p)savePlace(assignment.pages.find(v=>v.page===p)?.start||bookPages[p-1].start);
   position=assignment.pages.findIndex(v=>v.page===p);
   const v=assignment.pages[position];
@@ -304,29 +325,13 @@ function displayPage(p){
   $('pageNext').disabled=$('musNext').disabled=p===604;
   $('currentResult').hidden=true;
 }
-const locked=()=>recording||busy||$('recordBtn').disabled;
 function goToPage(p,smooth=false){
-  if(!sheets[p-1]||locked())return;
-  prepare(p);
-  const animate=smooth&&Math.abs(pageNumber-p)===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  rail.scrollTo({left:-(p-1)*rail.clientWidth,behavior:animate?'smooth':'instant'});
-  if(!animate)displayPage(p);
+  if(!locked())pager.go(p,smooth);
 }
-function stepMushaf(delta){goToPage(pageNumber+delta,true)}
+function stepMushaf(delta){
+  if(!locked())pager.go(pageNumber+delta,true,true);
+}
 function selectPage(i){if(assignment.pages[i])goToPage(assignment.pages[i].page,true)}
-rail.addEventListener('scroll',()=>{
-  if(scrollFrame)return;
-  scrollFrame=requestAnimationFrame(()=>{
-    scrollFrame=0;
-    if(!rail.clientWidth||locked())return;
-    const p=Math.round(Math.abs(rail.scrollLeft)/rail.clientWidth)+1;
-    if(p!==pageNumber)displayPage(p);
-  });
-},{passive:true});
-window.addEventListener('resize',()=>{
-  clearTimeout(resizeTimer);
-  resizeTimer=setTimeout(()=>{if(pageNumber)rail.scrollLeft=-(pageNumber-1)*rail.clientWidth},120);
-});
 let idleTimer;
 function armDismiss(){
   clearTimeout(idleTimer);
@@ -346,13 +351,14 @@ function toggleControls(){
   }
   armDismiss();
 }
-$('mushafCard').onclick=e=>{
-  if(e.target.closest('button'))return;
-  if(Listen.tap(e.target))return;
-  const word=e.target.closest('.ms-seg');
+$('mushafCard').onclick=e=>tapPage(e.target);
+function tapPage(target){
+  if(target.closest('button'))return;
+  if(Listen.tap(target))return;
+  const word=target.closest('.ms-seg');
   if(word&&!locked()&&!document.body.classList.contains('controls')&&!$('mushafStage').querySelector('.h-matched'))savePlace({s:+word.dataset.s,a:+word.dataset.a});
   toggleControls();
-};
+}
 $('folio').onclick=$('indexOpen').onclick=$('quickIndex').onclick=openIndex;
 $('pagePrev').onclick=()=>stepMushaf(-1);
 $('pageNext').onclick=()=>stepMushaf(1);
@@ -419,10 +425,11 @@ $('musPrev').onclick=()=>{closeModal();stepMushaf(-1)};
 $('musNext').onclick=()=>{closeModal();stepMushaf(1)};
 $('backToPlan').onclick=()=>free?leaveFree():goToPage((assignment.todo[0]||assignment.pages[0]).page);
 document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||e.target.closest('input,button,select,summary')||$('reader').hidden)return;
+  if(e.defaultPrevented||!pageNumber||!$('modalWrap').hidden||$('reader').hidden)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,select,summary'))return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stepMushaf(e.key==='ArrowLeft'?1:-1)}
   if(e.key==='Escape'&&document.body.classList.contains('controls'))toggleControls();
-  if(['Enter',' '].includes(e.key)){e.preventDefault();toggleControls()}
+  if(['Enter',' '].includes(e.key)&&!e.target.closest('button')){e.preventDefault();toggleControls()}
 });
 
 
@@ -846,7 +853,6 @@ function setMicRecording() {
 }
 function setMicIdle() {
   document.body.classList.add('controls');
-  rail.classList.remove('fixed');
   $('mushafCard').classList.remove('mus-hide-unread');
   $('recordBtn').classList.remove('on', 'hold');
   $('timer').textContent = '';
@@ -855,7 +861,7 @@ function setMicIdle() {
 async function startRecitation(resume = false) {
   if (locked() || !active) return;
   const plan = active, prior = resume ? attempts.get(attemptKey(plan)) : null;
-  rail.classList.add('fixed');
+  pager.reset();
   $('currentResult').hidden = true;
   highlightPlace($('mushafStage'), null);
   // Every ayah stays blurred until it is heard, except those verified in the earlier attempt.
@@ -925,8 +931,7 @@ function render(){
   }
   const place=readPlace();
   const restore=place&&place.plan===s.plans.findLast(p=>p.start<=date)?.id;
-  for(const n of readyPages)sheets[n-1].replaceChildren();
-  readyPages.clear();
+  clearPages();
   if(free)goToPage(pageNumber);
   else if(restore)jump(place);
   else goToPage((todo[0]||pages[0]||S.upcoming(s,date)?.pages[0]||{page:readPlace()?MUSHAF_INDEX[coordKey(readPlace())]:1}).page);

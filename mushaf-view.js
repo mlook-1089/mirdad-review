@@ -11,31 +11,37 @@
   const qcfUrl = p => `https://static-cdn.tarteel.ai/qul/fonts/quran_fonts/v4/woff2/p${p}.woff2`;
   const BISM_GLYPHS = ['ﱁ', 'ﱂ', 'ﱃ', 'ﱄ'];
 
-  const loadedFonts = new Set();
+  const loadedFonts = new Map();
   function ensurePageFont(p) {
     if (p < 1 || p > 604) return Promise.resolve();
-    const fam = qcfFamily(p);
-    if (!loadedFonts.has(p)) {
-      loadedFonts.add(p);
-      const style = document.createElement('style');
-      style.setAttribute('data-qcf-page', String(p));
-      style.textContent = `@font-face{font-family:"${fam}";src:url("${qcfUrl(p)}") format("woff2");font-weight:normal;font-style:normal;font-display:block;}`;
-      document.head.appendChild(style);
-    }
-    return document.fonts.load(`40px "${fam}"`).catch(() => {});
+    if (loadedFonts.has(p)) return loadedFonts.get(p);
+    const face = new FontFace(qcfFamily(p), `url("${qcfUrl(p)}") format("woff2")`);
+    const loading = face.load().then(font => {
+      document.fonts.add(font);
+    }).catch(err => {
+      loadedFonts.delete(p);
+      throw err;
+    });
+    loadedFonts.set(p, loading);
+    return loading;
   }
 
   // Page data lives in mlook-1089/sard-rasd on GitHub; jsdelivr serves it with long-term CDN
   // caching, and mirdad's service worker then caches it locally for offline use.
   const PAGE_URL = p => `https://cdn.jsdelivr.net/gh/mlook-1089/sard-rasd@main/public/data/mushaf/page-${p}.json`;
   const pageCache = new Map();
-  async function fetchPage(p) {
+  function fetchPage(p) {
     if (pageCache.has(p)) return pageCache.get(p);
-    const r = await fetch(PAGE_URL(p));
-    if (!r.ok) throw new Error(`page ${p} not found`);
-    const d = await r.json();
-    pageCache.set(p, d);
-    return d;
+    // Share in-flight requests when a reader quickly turns back.
+    const loading = fetch(PAGE_URL(p)).then(r => {
+      if (!r.ok) throw new Error(`page ${p} not found`);
+      return r.json();
+    }).catch(err => {
+      pageCache.delete(p);
+      throw err;
+    });
+    pageCache.set(p, loading);
+    return loading;
   }
 
   // Where a word's ink actually is inside its span: QCF word glyphs carry their spacing inside the
@@ -93,9 +99,22 @@
     return m;
   }
 
+  // Marker coordinates are in em, so they only need computing once per mounted page.
+  function prepareMarkers(el) {
+    const family = getComputedStyle(el).fontFamily;
+    el.querySelectorAll('.ms-num').forEach(n => {
+      const f = markerFill(n, family);
+      if (!f) return;
+      n.style.setProperty('--mx', `${f.x}em`);
+      n.style.setProperty('--my', `${f.y}em`);
+      n.style.setProperty('--md', `${f.d}em`);
+    });
+  }
+
   // تظليل متصل خلف كلمات الآية (بدل مربع لكل كلمة) — على نمط المحراب ومنصة سَرد
   function paintHighlights(root) {
     if (!root) return;
+    const updates = [];
     root.querySelectorAll('.msline').forEach(line => {
       const layer = line.querySelector('.ms-hl');
       if (!layer) return;
@@ -108,14 +127,6 @@
           : w.classList.contains('h-missing') ? 'x' : '';
       const cs = getComputedStyle(line);
       const fsPx = parseFloat(cs.fontSize) || 20;
-      // تعبئة دائرة رقم الآية على مركز الحبر الفعلي للرقم
-      line.querySelectorAll('.ms-num').forEach(n => {
-        const f = markerFill(n, cs.fontFamily);
-        if (!f) return;
-        n.style.setProperty('--mx', `${f.x}em`);
-        n.style.setProperty('--my', `${f.y}em`);
-        n.style.setProperty('--md', `${f.d}em`);
-      });
       const pad = 0.1 * fsPx;
       let html = '';
       for (let i = 0; i < words.length;) {
@@ -131,8 +142,9 @@
         html += `<i class="${k}" style="left:${a - pad}px;width:${b - a + 2 * pad}px"></i>`;
         i = j + 1;
       }
-      if (layer.innerHTML !== html) layer.innerHTML = html;
+      if (layer.innerHTML !== html) updates.push([layer, html]);
     });
+    for (const [layer, html] of updates) layer.innerHTML = html;
   }
 
   // أسماء السور العربية (نفس القائمة المستخدمة في app.js)
@@ -197,8 +209,8 @@
   }
 
   // شاشة كاملة مثل المحراب: ارتفاع السطر = ارتفاع الشاشة ÷ ١٥، والخط أكبر ما يسمح به العرض
-  async function measurePage(el, pageNum) {
-    try { await document.fonts.load(`80px "${qcfFamily(pageNum)}"`); } catch {}
+  const lineWidths = new Map();
+  function measurePage(el, pageNum) {
     if (!el.isConnected) return null;
     const lines = Array.from(el.querySelectorAll('.msline'));
     const cs = getComputedStyle(el);
@@ -206,25 +218,26 @@
     if (lines.length === 0 || containerW < 60) return null;
     const full = Boolean(el.closest('.mus-full'));
     const BASE = 80;
-    const prevFs = el.style.fontSize;
-    el.classList.add('measuring');
-    el.style.fontSize = `${BASE}px`;
-    void el.offsetWidth;
-    const natural = new Map();
-    let maxW = 0;
-    for (const l of lines) {
-      let w = 0;
-      for (const c of l.querySelectorAll(':scope > .ms-seg')) w += c.offsetWidth;
-      natural.set(l, w);
-      if (w > maxW) maxW = w;
+    const availH = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    let natural = lineWidths.get(pageNum);
+    if (!natural) {
+      const prevFs = el.style.fontSize;
+      el.classList.add('measuring');
+      el.style.fontSize = `${BASE}px`;
+      natural = lines.map(line => {
+        let width = 0;
+        for (const word of line.querySelectorAll(':scope > .ms-seg')) width += word.offsetWidth;
+        return width;
+      });
+      el.classList.remove('measuring');
+      el.style.fontSize = prevFs;
+      if (natural.every(w => w > 0)) lineWidths.set(pageNum, natural);
     }
-    el.classList.remove('measuring');
-    el.style.fontSize = prevFs;
+    const maxW = Math.max(...natural);
     if (maxW <= 0) return null;
     let fs = Math.max(12, BASE * (containerW / maxW) * 0.995);
     let lh = null;
     if (full) {
-      const availH = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
       // The two opening pages have fewer lines than the rest of the Mushaf.
       const rows = pageNum <= 2 ? el.children.length + .5 : Math.max(15, el.children.length);
       lh = Math.max(20, availH / rows);
@@ -233,8 +246,8 @@
     fs = Math.floor(fs * 10) / 10;
     // السطر الممتلئ تتوزع كلماته على العرض، والقصير (أواخر السور) في الوسط
     const centers = new Set();
-    lines.forEach(l => {
-      const w = (natural.get(l) || 0) * fs / BASE;
+    lines.forEach((l, i) => {
+      const w = natural[i] * fs / BASE;
       if (l.dataset.center === '1' || w < containerW * 0.8) centers.add(Number(l.dataset.ln));
     });
     return { fs, lh, centers };
@@ -259,15 +272,18 @@
   async function renderPage(container, pageNum, opts = {}) {
     container.innerHTML = '<div class="mus-loading"><div class="u-spin"></div></div>';
     try {
-      const [page]=await Promise.all([fetchPage(pageNum),ensurePageFont(pageNum),ensurePageFont(1)]);
-      if(!container.isConnected)return;
+      const [page] = await Promise.all([fetchPage(pageNum), ensurePageFont(pageNum)]);
+      if (!container.isConnected) return;
+      if (page.startsWithBismillah || page.lines.some(line => line.kind === 'bism')) await ensurePageFont(1);
+      if (opts.background && window.requestIdleCallback) {
+        await new Promise(resolve => requestIdleCallback(resolve, { timeout: 150 }));
+      }
+      if (!container.isConnected) return;
       container.innerHTML = renderPageHtml(page);
       const textEl = container.querySelector('.mus-text');
-      await document.fonts.load(`40px "${qcfFamily(pageNum)}"`);
-      textEl.classList.add('fitting');
-      const fit = await measurePage(textEl, pageNum);
+      const fit = measurePage(textEl, pageNum);
       if (fit) applyFit(textEl, fit);
-      textEl.classList.remove('fitting');
+      prepareMarkers(textEl);
       textEl.classList.add('ready');
       if (opts.highlights) applyHighlights(container, opts.highlights);
       // Tap on first word of an ayah fires onAyahTap; .ms-num also counts as the ayah.
@@ -312,12 +328,12 @@
   function refitPages() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      document.querySelectorAll('.mushaf-stage .mus-text.ready').forEach(async el => {
-        const fit = await measurePage(el, +el.dataset.page);
-        if (!fit || !el.isConnected) return;
-        applyFit(el, fit);
-        paintHighlights(el.parentElement);
-      });
+      const pages = document.querySelectorAll('.mushaf-stage .mus-text.ready');
+      const fits = Array.from(pages, el => measurePage(el, +el.dataset.page));
+      pages.forEach((el, i) => applyFit(el, fits[i]));
+      for (const el of pages) {
+        if (el.querySelector('.ms-hl i')) paintHighlights(el.parentElement);
+      }
     });
   }
   const rail = document.getElementById('mushafRail');

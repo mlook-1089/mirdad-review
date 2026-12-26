@@ -168,8 +168,7 @@ function setFree(value){
   assignment=ward();
   showDailyRange();showMeter();
   // Page marks belong to the previous passage; draw them again.
-  for(const n of readyPages)sheets[n-1].replaceChildren();
-  readyPages.clear();
+  clearPages();
   goToPage((assignment.todo[0]||assignment.pages[0])?.page||pageNumber);
   // Moving to another page hides the buttons; the student needs them right away.
   document.body.classList.add('controls');armDismiss();
