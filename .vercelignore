@@ -5,3 +5,6 @@ serve.js
 local.cjs
 *.zip
 *.ps1
+AGENTS.md
+CLAUDE.md
+GEMINI.md
